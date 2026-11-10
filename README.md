@@ -64,6 +64,10 @@ npm run audit
 La commande d'audit verifie qu'aucun emoji, aucune ecriture console directe et aucune
 piece manquante ne sont presents dans le projet.
 
+En developpement, un banc de test local est disponible sur `/dev/board`. Il permet de
+verifier le rendu de l'echiquier, les deplacements, les captures, l'echec et la promotion
+sans passer par une partie serveur. Cette route n'existe pas en production.
+
 ## Stack
 
 - Backend : Node.js, Express 5, Socket.IO

@@ -69,6 +69,28 @@ export function createApp({ config, logger }) {
     })
   );
 
+  app.get('/vendor/chess.js', (req, res) => {
+    res.sendFile(path.join(projectRoot, 'node_modules', 'chess.js', 'dist', 'esm', 'chess.js'), {
+      maxAge: config.isProduction ? '7d' : 0
+    });
+  });
+
+  if (config.isDevelopment) {
+    const devDir = path.join(projectRoot, 'client', 'dev');
+    app.use(
+      '/dev',
+      express.static(devDir, {
+        fallthrough: true,
+        etag: true,
+        index: false,
+        maxAge: 0
+      })
+    );
+    app.get('/dev/board', (req, res) => {
+      res.sendFile(path.join(devDir, 'dev-board.html'));
+    });
+  }
+
   app.get('/health', (req, res) => {
     res.json({
       status: 'ok',

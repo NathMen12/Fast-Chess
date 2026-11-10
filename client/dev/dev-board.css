@@ -1,0 +1,67 @@
+.dev-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 640px) minmax(280px, 360px);
+  gap: var(--space-6);
+  align-items: start;
+  justify-content: center;
+}
+
+.dev-panel {
+  padding: var(--space-5);
+}
+
+.dev-panel h1 {
+  font-size: 1.8rem;
+}
+
+.dev-panel h2 {
+  margin-top: var(--space-5);
+  font-size: 1rem;
+  font-family: var(--font-body);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+.dev-status {
+  padding: var(--space-3);
+  border-left: 3px solid var(--sage);
+  background: var(--sage-soft);
+  color: var(--sage-strong);
+  font-weight: 600;
+}
+
+.dev-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.dev-moves {
+  margin: 0;
+  padding-left: 1.4rem;
+  max-height: 180px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.dev-moves li {
+  padding-block: 1px;
+}
+
+.dev-fen {
+  display: block;
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
+  background: var(--sage-soft);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 980px) {
+  .dev-grid {
+    grid-template-columns: 1fr;
+  }
+}

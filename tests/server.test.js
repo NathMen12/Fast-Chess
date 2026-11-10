@@ -54,6 +54,17 @@ test('GET /assets/w_Pawn.png sert une piece PNG', async () => {
   });
 });
 
+test('le client chess.js est servi pour le navigateur', async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/vendor/chess.js`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /javascript/);
+
+    const source = await response.text();
+    assert.match(source, /class Chess/);
+  });
+});
+
 test('les fichiers statiques CSS sont servis', async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/static/css/base.css`);

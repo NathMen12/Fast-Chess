@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Banc de test - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/board.css">
+  <link rel="stylesheet" href="/dev/dev-board.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <span class="badge">Developpement</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="dev-grid">
+        <section aria-label="Echiquier de test">
+          <div id="board"></div>
+        </section>
+
+        <aside class="card dev-panel">
+          <h1>Banc de test</h1>
+          <p class="hint">
+            Partie locale pour verifier le rendu, les deplacements, les captures, l'echec et la promotion.
+            Aucun coup de ce banc n'est envoye au serveur.
+          </p>
+
+          <p id="status" class="dev-status" role="status" aria-live="polite">Aux Blancs de jouer.</p>
+
+          <div class="dev-actions">
+            <button class="button button--ghost" type="button" id="flip">Retourner</button>
+            <button class="button button--ghost" type="button" id="undo" disabled>Annuler</button>
+            <button class="button" type="button" id="reset">Reinitialiser</button>
+          </div>
+
+          <h2>Coups joues</h2>
+          <ol id="moves" class="dev-moves"></ol>
+
+          <h2>Position FEN</h2>
+          <code id="fen" class="dev-fen"></code>
+
+          <p><a href="/">Retour a l'accueil</a></p>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="/dev/dev-board.js"></script>
+</body>
+</html>
