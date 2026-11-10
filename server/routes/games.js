@@ -1,9 +1,16 @@
 import { Router } from 'express';
 import { listBotDefinitions } from '../bots/definitions.js';
-import { requestIdentity, requireIdentity, requireUser } from '../auth/middleware.js';
+import {
+  requestIdentity,
+  requireIdentity,
+  requireUser,
+  ensureGuestIdentity
+} from '../auth/middleware.js';
+import { listTimeControls } from '../game/time-controls.js';
 import { AppError } from '../utils/errors.js';
 
 const BOT_COLORS = new Set(['w', 'b', 'random']);
+const CUSTOM_COLORS = new Set(['w', 'b', 'random']);
 
 function readObjectBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -12,11 +19,22 @@ function readObjectBody(body) {
   return body;
 }
 
-export function createGamesRouter({ gameService, logger }) {
+function ensureIdentity(req, res, config) {
+  if (!req.user && !req.guest) {
+    ensureGuestIdentity(req, res, config);
+  }
+  return requestIdentity(req);
+}
+
+export function createGamesRouter({ config, gameService, logger }) {
   const router = Router();
 
   router.get('/bots', (req, res) => {
     res.json({ bots: listBotDefinitions() });
+  });
+
+  router.get('/time-controls', (req, res) => {
+    res.json({ controls: listTimeControls() });
   });
 
   router.post('/games/bot', requireUser, async (req, res) => {
@@ -54,6 +72,60 @@ export function createGamesRouter({ gameService, logger }) {
       requestIdentity(req)
     );
     res.json({ game, viewer });
+  });
+
+  router.post('/custom-games', (req, res) => {
+    const identity = ensureIdentity(req, res, config);
+    const body = readObjectBody(req.body);
+    const color = body.color ?? 'w';
+    if (!CUSTOM_COLORS.has(color)) {
+      throw new AppError('Couleur invalide.', { status: 400, code: 'invalid_color' });
+    }
+
+    const timeControl = typeof body.timeControl === 'string' ? body.timeControl : '10+0';
+    const seedGameId =
+      typeof body.seedGameId === 'string' && body.seedGameId
+        ? body.seedGameId
+        : null;
+
+    const room = gameService.createCustomRoom(identity, {
+      color,
+      timeControl,
+      seedGameId
+    });
+
+    res.status(201).json({ room, url: room.invitePath });
+  });
+
+  router.get('/custom-games/:code', (req, res) => {
+    const identity = ensureIdentity(req, res, config);
+    const room = gameService.getCustomRoom(req.params.code, identity);
+    res.json({ room });
+  });
+
+  router.patch('/custom-games/:code', (req, res) => {
+    const identity = ensureIdentity(req, res, config);
+    const body = readObjectBody(req.body);
+    const patch = {};
+
+    if (body.color !== undefined) patch.color = body.color;
+    if (body.timeControl !== undefined) patch.timeControl = body.timeControl;
+    if (body.seedGameId !== undefined) {
+      patch.seedGameId =
+        typeof body.seedGameId === 'string' && body.seedGameId ? body.seedGameId : null;
+    }
+
+    const room = gameService.updateCustomRoom(req.params.code, identity, patch);
+    res.json({ room });
+  });
+
+  router.post('/custom-games/:code/join', (req, res) => {
+    const identity = ensureIdentity(req, res, config);
+    const result = gameService.joinCustomRoom(req.params.code, identity);
+    res.status(201).json({
+      ...result,
+      url: `/game/${result.game.id}`
+    });
   });
 
   router.get('/saved-games', requireUser, (req, res) => {

@@ -28,8 +28,6 @@ export function createRealtime({ httpServer, config, users, logger, gameService 
     pingTimeout: 20000
   });
 
-  const roomCounts = new Map();
-
   io.use((socket, next) => {
     const cookies = parseCookieHeader(socket.handshake.headers.cookie);
     const { user, guest } = resolveIdentity({ cookies, config, users });
@@ -42,6 +40,7 @@ export function createRealtime({ httpServer, config, users, logger, gameService 
         ? { guestId: guest.id }
         : null;
     socket.data.gameIds = new Set();
+    socket.data.lastCursorAt = 0;
 
     next();
   });
@@ -50,7 +49,6 @@ export function createRealtime({ httpServer, config, users, logger, gameService 
     if (socket.data.gameIds.has(gameId)) return;
     socket.data.gameIds.add(gameId);
     socket.join(`game:${gameId}`);
-    roomCounts.set(gameId, (roomCounts.get(gameId) ?? 0) + 1);
   }
 
   function handleError(socket, error, context) {
@@ -97,6 +95,8 @@ export function createRealtime({ httpServer, config, users, logger, gameService 
         }
 
         joinRoom(socket, gameId);
+        gameService.playerJoinedSeat(gameId, socket.data.identity, socket.id);
+        state = gameService.getGameForIdentity(gameId, socket.data.identity);
         socket.emit('game:joined', state);
         respond(ack, { ok: true, ...state });
       } catch (error) {
@@ -142,17 +142,49 @@ export function createRealtime({ httpServer, config, users, logger, gameService 
       }
     });
 
+    socket.on('game:cursor', (payload) => {
+      try {
+        const gameId = typeof payload?.gameId === 'string' ? payload.gameId : '';
+        if (!gameId || !socket.data.gameIds.has(gameId)) return;
+
+        const descriptor = gameService.playerDescriptor(gameId, socket.data.identity);
+        if (!descriptor) return;
+
+        const now = Date.now();
+        if (now - socket.data.lastCursorAt < 25) return;
+        socket.data.lastCursorAt = now;
+
+        const x = Number(payload?.x);
+        const y = Number(payload?.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+
+        socket.to(`game:${gameId}`).volatile.emit('game:cursor', {
+          color: descriptor.color,
+          label: descriptor.label,
+          x: Math.min(1, Math.max(0, x)),
+          y: Math.min(1, Math.max(0, y)),
+          visible: payload?.visible !== false
+        });
+      } catch (error) {
+        handleError(socket, error, 'Curseur refuse');
+      }
+    });
+
     socket.on('disconnect', (reason) => {
       logger.info(`Deconnexion socket: ${label} (${reason})`);
 
       for (const gameId of socket.data.gameIds) {
-        const remaining = (roomCounts.get(gameId) ?? 1) - 1;
-        if (remaining <= 0) {
-          roomCounts.delete(gameId);
-          gameService.pauseBotGameOnEmpty(gameId);
-        } else {
-          roomCounts.set(gameId, remaining);
+        const descriptor = gameService.playerDescriptor(gameId, socket.data.identity);
+        if (descriptor) {
+          io.to(`game:${gameId}`).emit('game:cursor', {
+            color: descriptor.color,
+            label: descriptor.label,
+            x: 0,
+            y: 0,
+            visible: false
+          });
         }
+        gameService.playerLeftSeat(gameId, socket.data.identity, socket.id);
       }
       socket.data.gameIds.clear();
     });

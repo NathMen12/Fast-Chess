@@ -55,14 +55,14 @@ export function createGamesRepository(db) {
        white_user_id, black_user_id, white_guest_id, black_guest_id,
        white_name, black_name, bot_id, bot_color,
        clock_initial_ms, clock_increment_ms, white_ms, black_ms,
-       turn, fen, pgn, moves_json, result, result_reason,
+       turn, fen, pgn, moves_json, result, result_reason, seed_game_id,
        created_at, updated_at, started_at
      ) VALUES (
        @id, @mode, @status, @roomCode, @title, @createdByUserId,
        @whiteUserId, @blackUserId, @whiteGuestId, @blackGuestId,
        @whiteName, @blackName, @botId, @botColor,
        @clockInitialMs, @clockIncrementMs, @whiteMs, @blackMs,
-       @turn, @fen, @pgn, @movesJson, @result, @resultReason,
+       @turn, @fen, @pgn, @movesJson, @result, @resultReason, @seedGameId,
        @createdAt, @updatedAt, @startedAt
      )`
   );
@@ -145,6 +145,7 @@ export function createGamesRepository(db) {
         movesJson: JSON.stringify(data.moves ?? []),
         result: data.result ?? '*',
         resultReason: data.resultReason ?? null,
+        seedGameId: data.seedGameId ?? null,
         createdAt: data.createdAt,
         updatedAt: data.updatedAt,
         startedAt: data.startedAt ?? null

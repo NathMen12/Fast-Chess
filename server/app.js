@@ -114,7 +114,7 @@ export function createApp({ config, logger, users, gameService }) {
 
   app.use('/api/auth', createAuthRouter({ config, users, logger }));
   app.use('/api/users', createUsersRouter({ users }));
-  app.use('/api', createGamesRouter({ gameService, logger }));
+  app.use('/api', createGamesRouter({ config, gameService, logger }));
 
   app.get('/login', (req, res) => {
     if (req.user) {
@@ -140,6 +140,16 @@ export function createApp({ config, logger, users, gameService }) {
   app.get('/training', requirePageUser, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('training.html'));
+  });
+
+  app.get('/custom', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('custom.html'));
+  });
+
+  app.get('/room/:code', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('room.html'));
   });
 
   app.get('/game/:id', (req, res) => {

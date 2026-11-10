@@ -23,6 +23,23 @@ base SQLite, bots minimax, sauvegarde automatique et reprise des parties.
 - Les niveaux de reflexion sont configures par `BOT_WORKERS`, `BOT_MOVE_DELAY_MS` et
   `BOT_MAX_THINK_MS`.
 
+## Mode Personnalisee
+
+- Creation sans compte : une identite invite signee est creee automatiquement.
+- Chaque salle possede un code de six caracteres et un lien d'invitation.
+- Le createur choisit la couleur, la cadence et peut charger une de ses parties
+  sauvegardees contre un bot non terminee. La couleur du createur suit alors la partie
+  chargee.
+- Les reglages sont modifiables tant que l'adversaire n'a pas rejoint; ils sont verrouilles
+  ensuite. La partie demarre automatiquement au deuxieme joueur.
+- Aucun ELO n'est modifie.
+- Les salles en attente vivent en memoire et expirent apres 30 minutes. Un redemarrage du
+  serveur les supprime; les parties actives sont archivees comme interrompues.
+- Chaque joueur voit le curseur fantome de l'adversaire, normalise par rapport a
+  l'echiquier, limite a environ 30 Hz et interpole cote client avec `requestAnimationFrame`.
+- Une deconnexion laisse 30 secondes de reconnexion. Au-dela, forfait automatique. Si les
+  deux joueurs sont deconnectes, la partie est annulee sans ELO.
+
 ## Comptes
 
 - Pseudo : 3 a 20 caracteres, lettres non accentuees, chiffres, tiret ou underscore.

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Salle personnalisée - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/custom.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom" aria-current="page">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div id="room-loading" class="card room-loading" role="status">
+        Chargement de la salle...
+      </div>
+
+      <div id="room-error" class="card game-load-error" role="alert" hidden>
+        <h1>Salle indisponible</h1>
+        <p id="room-error-text">La salle demandée est introuvable.</p>
+        <p><a class="button" href="/custom">Créer une partie</a></p>
+      </div>
+
+      <div id="room-root" hidden>
+        <header class="training-header">
+          <div>
+            <span class="hero__eyebrow">Salle personnalisée</span>
+            <h1 id="room-title">Salle</h1>
+            <p id="room-subtitle">Chargement...</p>
+          </div>
+          <span class="badge" id="room-status-badge">En attente</span>
+        </header>
+
+        <p id="room-message" class="form-message" role="alert" tabindex="-1" hidden></p>
+
+        <div class="room-grid">
+          <section class="card room-card" aria-labelledby="players-title">
+            <h2 id="players-title">Joueurs</h2>
+            <div class="room-players" id="room-players"></div>
+            <div class="room-actions" id="room-actions"></div>
+
+            <div class="invite-box">
+              <span class="invite-box__label">Code de la salle</span>
+              <strong class="invite-box__code" id="room-code-display">------</strong>
+              <label class="invite-box__label" for="invite-link">Lien d'invitation</label>
+              <div class="invite-copy">
+                <input id="invite-link" type="text" readonly>
+                <button class="button button--ghost button--small" type="button" id="copy-link">
+                  Copier
+                </button>
+              </div>
+              <p class="hint">
+                Toute personne disposant de ce lien peut rejoindre la partie. Aucun classement
+                ELO n'est modifié.
+              </p>
+            </div>
+          </section>
+
+          <section class="card room-card" aria-labelledby="settings-title">
+            <h2 id="settings-title">Réglages</h2>
+            <div id="room-settings"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Plateforme d'échecs en ligne</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/room.js"></script>
+</body>
+</html>

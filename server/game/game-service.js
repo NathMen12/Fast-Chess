@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { ChessGame } from './chess-game.js';
 import { getBotDefinition } from '../bots/definitions.js';
+import { CUSTOM_TIME_CONTROLS, getTimeControl, timeControlLabel } from './time-controls.js';
 import {
   AppError,
   ChessMoveError,
@@ -10,6 +11,11 @@ import {
 } from '../utils/errors.js';
 
 const VALID_BOT_COLORS = new Set(['w', 'b', 'random']);
+const VALID_CUSTOM_COLORS = new Set(['w', 'b', 'random']);
+const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ROOM_CODE_LENGTH = 6;
+const ROOM_TTL_MS = 30 * 60 * 1000;
+const ROOM_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/;
 
 function oppositeColor(color) {
   return color === 'w' ? 'b' : 'w';
@@ -38,6 +44,7 @@ export class GameService {
     this.botPool = botPool;
     this.now = now;
     this.sessions = new Map();
+    this.rooms = new Map();
     this.emitToGame = () => {};
   }
 
@@ -60,6 +67,179 @@ export class GameService {
     const session = this.sessions.get(gameId);
     if (!session) throw new NotFoundError('Partie introuvable.');
     return session;
+  }
+
+  identityProfile(identity) {
+    if (identity?.userId) {
+      const user = this.users.findById(identity.userId);
+      if (!user) throw new ForbiddenError('Compte introuvable.');
+      return {
+        kind: 'user',
+        userId: user.id,
+        guestId: null,
+        name: user.username,
+        elo: user.elo
+      };
+    }
+
+    if (identity?.guestId) {
+      return {
+        kind: 'guest',
+        userId: null,
+        guestId: identity.guestId,
+        name: 'Anonymous Player',
+        elo: null
+      };
+    }
+
+    throw new ForbiddenError('Authentification requise.');
+  }
+
+  identityMatches(left, right) {
+    if (!left || !right) return false;
+    if (left.userId && right.userId) return left.userId === right.userId;
+    if (left.guestId && right.guestId) return left.guestId === right.guestId;
+    return false;
+  }
+
+  newSeat(profile) {
+    return {
+      kind: profile.kind,
+      userId: profile.userId ?? null,
+      guestId: profile.guestId ?? null,
+      name: profile.name,
+      elo: profile.elo ?? null,
+      connected: false,
+      sockets: new Set(),
+      disconnectTimer: null,
+      disconnectDeadline: null
+    };
+  }
+
+  prepareSeats(session) {
+    for (const color of ['w', 'b']) {
+      const seat = session.players[color];
+      if (!seat) continue;
+      if (!(seat.sockets instanceof Set)) seat.sockets = new Set();
+      if (seat.connected === undefined) seat.connected = seat.kind === 'bot';
+      if (seat.disconnectTimer === undefined) seat.disconnectTimer = null;
+      if (seat.disconnectDeadline === undefined) seat.disconnectDeadline = null;
+    }
+    return session;
+  }
+
+  normalizeRoomCode(code) {
+    const normalized = String(code ?? '').trim().toUpperCase();
+    if (!ROOM_CODE_PATTERN.test(normalized)) {
+      throw new NotFoundError('Salle introuvable.');
+    }
+    return normalized;
+  }
+
+  generateRoomCode() {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      let code = '';
+      for (let index = 0; index < ROOM_CODE_LENGTH; index += 1) {
+        code += ROOM_CODE_CHARS[randomInt(0, ROOM_CODE_CHARS.length)];
+      }
+      if (!this.rooms.has(code)) return code;
+    }
+    throw new AppError('Impossible de generer un code de salle.', {
+      status: 503,
+      code: 'room_code_failed'
+    });
+  }
+
+  findRoom(code) {
+    const normalized = this.normalizeRoomCode(code);
+    const room = this.rooms.get(normalized);
+    if (!room) throw new NotFoundError('Salle introuvable.');
+    return room;
+  }
+
+  loadSeedGame(userId, seedGameId) {
+    const row = this.games.findById(seedGameId);
+    if (!row) throw new NotFoundError('Partie sauvegardee introuvable.');
+    if (row.mode !== 'bot') {
+      throw new AppError('Seules les parties sauvegardees contre un bot peuvent etre chargees.', {
+        status: 400,
+        code: 'invalid_seed'
+      });
+    }
+    if (row.createdByUserId !== userId && row.whiteUserId !== userId && row.blackUserId !== userId) {
+      throw new ForbiddenError('Cette partie sauvegardee ne vous appartient pas.');
+    }
+    if (!['paused', 'active'].includes(row.status)) {
+      throw new ConflictError('Cette partie sauvegardee est terminee.');
+    }
+
+    const playerColor = row.whiteUserId === userId ? 'w' : 'b';
+    const opponentName = playerColor === 'w' ? row.blackName : row.whiteName;
+
+    return {
+      gameId: row.id,
+      pgn: row.pgn,
+      playerColor,
+      label: row.title || `Partie contre ${opponentName}`
+    };
+  }
+
+  roomPublic(room, identity = null) {
+    if (room.session && room.session.status === 'active') {
+      room.status = 'active';
+    }
+
+    const isCreator = Boolean(identity && this.identityMatches(room.creator, identity));
+    const viewerColor = room.session && identity
+      ? this.colorForIdentity(room.session, identity)
+      : null;
+
+    return {
+      code: room.code,
+      status: room.status,
+      createdAt: room.createdAt,
+      creator: {
+        name: room.creator.name,
+        isGuest: room.creator.kind === 'guest'
+      },
+      settings: {
+        colorPreference: room.colorPreference,
+        effectiveColor: room.seed ? room.seed.playerColor : room.colorPreference,
+        timeControl: {
+          id: room.timeControl.id,
+          label: room.timeControl.label,
+          initialMs: room.timeControl.initialMs,
+          incrementMs: room.timeControl.incrementMs
+        },
+        seed: room.seed
+          ? {
+              id: room.seed.gameId,
+              label: room.seed.label,
+              playerColor: room.seed.playerColor
+            }
+          : null
+      },
+      invitePath: `/room/${room.code}`,
+      gameId: room.gameId,
+      players: room.session
+        ? {
+            w: {
+              name: room.session.players.w.name,
+              kind: room.session.players.w.kind
+            },
+            b: {
+              name: room.session.players.b.name,
+              kind: room.session.players.b.kind
+            }
+          }
+        : null,
+      viewer: {
+        isCreator,
+        color: viewerColor,
+        isPlayer: Boolean(viewerColor)
+      },
+      canJoin: room.status === 'waiting' && !isCreator
+    };
   }
 
   colorForIdentity(session, identity) {
@@ -101,7 +281,8 @@ export class GameService {
       kind: seat.kind,
       name: seat.name,
       elo: seat.elo ?? null,
-      connected: seat.kind === 'bot' ? true : Boolean(seat.connected)
+      connected: seat.kind === 'bot' ? true : Boolean(seat.connected),
+      reconnectDeadline: seat.disconnectDeadline ?? null
     };
   }
 
@@ -206,7 +387,7 @@ export class GameService {
             connected: true
           };
 
-    return {
+    return this.prepareSeats({
       id: row.id,
       mode: row.mode,
       status: row.status,
@@ -227,7 +408,92 @@ export class GameService {
       botTimer: null,
       botThinking: false,
       clocks: null
+    });
+  }
+
+  buildMultiplayerSessionFromRow(row) {
+    const buildSeat = (color) => {
+      const userId = color === 'w' ? row.whiteUserId : row.blackUserId;
+      const guestId = color === 'w' ? row.whiteGuestId : row.blackGuestId;
+      const name = color === 'w' ? row.whiteName : row.blackName;
+
+      if (row.botColor === color) {
+        const bot = getBotDefinition(row.botId);
+        return {
+          kind: 'bot',
+          userId: null,
+          guestId: null,
+          name,
+          elo: bot?.elo ?? null,
+          connected: true
+        };
+      }
+
+      if (userId) {
+        const user = this.users.findById(userId);
+        return {
+          kind: 'user',
+          userId,
+          guestId: null,
+          name,
+          elo: user?.elo ?? null,
+          connected: false
+        };
+      }
+
+      return {
+        kind: 'guest',
+        userId: null,
+        guestId: guestId ?? null,
+        name,
+        elo: null,
+        connected: false
+      };
     };
+
+    const bot = row.botId ? getBotDefinition(row.botId) : null;
+    const clocks = row.clockInitialMs
+      ? {
+          initialMs: row.clockInitialMs,
+          incrementMs: row.clockIncrementMs,
+          whiteMs: row.whiteMs,
+          blackMs: row.blackMs,
+          active: false
+        }
+      : null;
+
+    return this.prepareSeats({
+      id: row.id,
+      mode: row.mode,
+      status: row.status,
+      title: row.title,
+      roomCode: row.roomCode,
+      createdAt: row.createdAt,
+      startedAt: row.startedAt,
+      endedAt: row.endedAt,
+      createdByUserId: row.createdByUserId,
+      bot: bot
+        ? {
+            ...bot
+          }
+        : null,
+      botId: row.botId,
+      botColor: row.botColor,
+      chessGame: new ChessGame({ pgn: row.pgn }),
+      players: { w: buildSeat('w'), b: buildSeat('b') },
+      result: row.result === '*' ? null : row.result,
+      resultReason: row.resultReason,
+      winner: winnerFromResult(row.result),
+      botTimer: null,
+      botThinking: false,
+      clocks
+    });
+  }
+
+  buildSessionFromRow(row) {
+    return row.mode === 'bot'
+      ? this.buildBotSession(row)
+      : this.buildMultiplayerSessionFromRow(row);
   }
 
   pauseSession(session, reason = 'pause') {
@@ -256,6 +522,104 @@ export class GameService {
     const session = this.sessions.get(gameId);
     if (session && session.mode === 'bot' && session.status === 'active') {
       this.pauseSession(session, 'deconnexion');
+    }
+  }
+
+  playerDescriptor(gameId, identity) {
+    const session = this.sessions.get(gameId);
+    if (!session) return null;
+    const color = this.colorForIdentity(session, identity);
+    if (!color) return null;
+    return {
+      color,
+      label: session.players[color].name,
+      kind: session.players[color].kind
+    };
+  }
+
+  playerJoinedSeat(gameId, identity, socketId) {
+    const session = this.sessions.get(gameId);
+    if (!session) return null;
+    const color = this.colorForIdentity(session, identity);
+    if (!color) return null;
+
+    const seat = session.players[color];
+    seat.sockets.add(socketId);
+    seat.connected = true;
+    seat.disconnectDeadline = null;
+    if (seat.disconnectTimer) {
+      clearTimeout(seat.disconnectTimer);
+      seat.disconnectTimer = null;
+    }
+
+    this.emitToGame(gameId, 'game:state', this.publicGame(session));
+    return this.publicGame(session);
+  }
+
+  playerLeftSeat(gameId, identity, socketId) {
+    const session = this.sessions.get(gameId);
+    if (!session) return;
+    const color = this.colorForIdentity(session, identity);
+    if (!color) return;
+
+    const seat = session.players[color];
+    seat.sockets.delete(socketId);
+    if (seat.sockets.size > 0) return;
+
+    seat.connected = false;
+
+    if (session.mode === 'bot') {
+      this.pauseSession(session, 'deconnexion');
+      return;
+    }
+
+    if (session.status !== 'active') return;
+
+    seat.disconnectDeadline = Date.now() + this.config.disconnectGraceMs;
+    if (seat.disconnectTimer) clearTimeout(seat.disconnectTimer);
+    seat.disconnectTimer = setTimeout(() => {
+      seat.disconnectTimer = null;
+      this.handleDisconnectTimeout(session, color);
+    }, this.config.disconnectGraceMs);
+    seat.disconnectTimer.unref?.();
+
+    this.logger.alert(
+      `${seat.name} deconnecte de la partie ${gameId}; forfait dans ${Math.round(
+        this.config.disconnectGraceMs / 1000
+      )} s`
+    );
+    this.emitToGame(gameId, 'game:state', this.publicGame(session));
+  }
+
+  handleDisconnectTimeout(session, color) {
+    if (session.status !== 'active') return;
+    const seat = session.players[color];
+    if (seat.connected) return;
+    seat.disconnectDeadline = null;
+
+    const otherColor = oppositeColor(color);
+    if (!session.players[otherColor].connected) {
+      this.abortSession(session, 'both_disconnected');
+      return;
+    }
+
+    const result = otherColor === 'w' ? '1-0' : '0-1';
+    this.finishSession(session, {
+      result,
+      reason: 'disconnect',
+      winner: otherColor
+    });
+  }
+
+  clearDisconnectTimers(session) {
+    for (const color of ['w', 'b']) {
+      const seat = session.players[color];
+      if (!seat) continue;
+      if (seat.disconnectTimer) {
+        clearTimeout(seat.disconnectTimer);
+        seat.disconnectTimer = null;
+      }
+      seat.disconnectDeadline = null;
     }
   }
 
@@ -335,6 +699,7 @@ export class GameService {
           ? { kind: 'user', userId: user.id, name: user.username, elo: user.elo, connected: true }
           : { kind: 'bot', userId: null, name: bot.name, elo: bot.elo, connected: true }
     };
+    this.prepareSeats(session);
     this.sessions.set(id, session);
 
     this.logger.info(`Partie d'entrainement creee: ${user.username} contre ${bot.name}`);
@@ -391,6 +756,251 @@ export class GameService {
     return this.publicGame(session);
   }
 
+  createCustomRoom(identity, { color = 'w', timeControl = '10+0', seedGameId = null } = {}) {
+    const profile = this.identityProfile(identity);
+    if (!VALID_CUSTOM_COLORS.has(color)) {
+      throw new AppError('Couleur invalide.', { status: 400, code: 'invalid_color' });
+    }
+
+    const control = CUSTOM_TIME_CONTROLS.find((entry) => entry.id === timeControl);
+    if (!control) {
+      throw new AppError('Cadence invalide.', { status: 400, code: 'invalid_time_control' });
+    }
+
+    let seed = null;
+    if (seedGameId) {
+      if (profile.kind !== 'user') {
+        throw new ForbiddenError('Connectez-vous pour charger une partie sauvegardee.');
+      }
+      seed = this.loadSeedGame(profile.userId, seedGameId);
+    }
+
+    const code = this.generateRoomCode();
+    const nowIso = this.now().toISOString();
+    const room = {
+      code,
+      createdAt: nowIso,
+      creator: {
+        kind: profile.kind,
+        userId: profile.userId,
+        guestId: profile.guestId,
+        name: profile.name,
+        elo: profile.elo
+      },
+      colorPreference: color,
+      timeControl: control,
+      seed,
+      status: 'waiting',
+      gameId: null,
+      session: null,
+      expiresAt: Date.now() + ROOM_TTL_MS,
+      timer: null
+    };
+
+    room.timer = setTimeout(() => {
+      if (room.status !== 'waiting') return;
+      this.rooms.delete(room.code);
+      room.status = 'expired';
+      this.logger.info(`Salle personnalisee expiree: ${room.code}`);
+    }, ROOM_TTL_MS);
+    room.timer.unref?.();
+
+    this.rooms.set(code, room);
+    this.logger.info(`Salle personnalisee creee: ${code} par ${profile.name}`);
+
+    return this.roomPublic(room, identity);
+  }
+
+  getCustomRoom(code, identity) {
+    const room = this.findRoom(code);
+    return this.roomPublic(room, identity);
+  }
+
+  updateCustomRoom(code, identity, patch = {}) {
+    const room = this.findRoom(code);
+    if (!this.identityMatches(room.creator, identity)) {
+      throw new ForbiddenError('Seul le createur peut modifier cette salle.');
+    }
+    if (room.status !== 'waiting') {
+      throw new ConflictError('Les reglages sont verrouilles une fois la partie commencee.');
+    }
+
+    if (patch.color !== undefined) {
+      if (!VALID_CUSTOM_COLORS.has(patch.color)) {
+        throw new AppError('Couleur invalide.', { status: 400, code: 'invalid_color' });
+      }
+      room.colorPreference = patch.color;
+    }
+
+    if (patch.timeControl !== undefined) {
+      const control = CUSTOM_TIME_CONTROLS.find((entry) => entry.id === patch.timeControl);
+      if (!control) {
+        throw new AppError('Cadence invalide.', { status: 400, code: 'invalid_time_control' });
+      }
+      room.timeControl = control;
+    }
+
+    if (patch.seedGameId !== undefined) {
+      if (!patch.seedGameId) {
+        room.seed = null;
+      } else {
+        if (room.creator.kind !== 'user') {
+          throw new ForbiddenError('Connectez-vous pour charger une partie sauvegardee.');
+        }
+        room.seed = this.loadSeedGame(room.creator.userId, patch.seedGameId);
+      }
+    }
+
+    return this.roomPublic(room, identity);
+  }
+
+  joinCustomRoom(code, identity) {
+    const room = this.findRoom(code);
+    const joiner = this.identityProfile(identity);
+
+    if (this.identityMatches(room.creator, identity)) {
+      throw new ConflictError('Vous etes deja le createur de cette salle.');
+    }
+    if (room.status !== 'waiting' || room.gameId) {
+      throw new ConflictError('Cette partie a deja commence ou est terminee.');
+    }
+
+    const creator = {
+      kind: room.creator.kind,
+      userId: room.creator.userId,
+      guestId: room.creator.guestId,
+      name: room.creator.name,
+      elo: room.creator.elo
+    };
+
+    let creatorColor = room.seed
+      ? room.seed.playerColor
+      : room.colorPreference === 'random'
+        ? randomInt(0, 2) === 0
+          ? 'w'
+          : 'b'
+        : room.colorPreference;
+    const joinerColor = oppositeColor(creatorColor);
+
+    const seats = {
+      w: creatorColor === 'w' ? creator : joiner,
+      b: creatorColor === 'w' ? joiner : creator
+    };
+    const whiteName = seats.w.name;
+    const blackName = seats.b.name;
+
+    const id = randomUUID();
+    const now = this.now();
+    const iso = now.toISOString();
+
+    let chessGame;
+    if (room.seed) {
+      chessGame = new ChessGame({ pgn: room.seed.pgn });
+      if (chessGame.isGameOver()) {
+        throw new ConflictError('La partie sauvegardee selectionnee est terminee.');
+      }
+    } else {
+      chessGame = new ChessGame();
+    }
+
+    chessGame.setHeaders({
+      Event: 'Fast Chess - Personnalisee',
+      Site: `/game/${id}`,
+      Date: pgnDate(now),
+      White: whiteName,
+      Black: blackName,
+      WhiteElo: seats.w.elo ?? undefined,
+      BlackElo: seats.b.elo ?? undefined,
+      TimeControl: timeControlLabel(room.timeControl),
+      Result: '*'
+    });
+    chessGame.setResult('*');
+
+    const chess = chessGame.snapshot();
+
+    const row = this.games.create({
+      id,
+      mode: 'custom',
+      status: 'active',
+      roomCode: code,
+      createdByUserId: creator.kind === 'user' ? creator.userId : null,
+      whiteUserId: seats.w.kind === 'user' ? seats.w.userId : null,
+      blackUserId: seats.b.kind === 'user' ? seats.b.userId : null,
+      whiteGuestId: seats.w.kind === 'guest' ? seats.w.guestId : null,
+      blackGuestId: seats.b.kind === 'guest' ? seats.b.guestId : null,
+      whiteName,
+      blackName,
+      botId: null,
+      botColor: null,
+      clockInitialMs: room.timeControl.initialMs,
+      clockIncrementMs: room.timeControl.incrementMs,
+      whiteMs: room.timeControl.initialMs,
+      blackMs: room.timeControl.initialMs,
+      turn: chess.turn,
+      fen: chess.fen,
+      pgn: chess.pgn,
+      moves: chess.history,
+      result: '*',
+      seedGameId: room.seed?.gameId ?? null,
+      createdAt: iso,
+      updatedAt: iso,
+      startedAt: iso
+    });
+
+    const session = this.prepareSeats({
+      id,
+      mode: 'custom',
+      status: 'active',
+      title: null,
+      roomCode: code,
+      createdAt: iso,
+      startedAt: iso,
+      endedAt: null,
+      createdByUserId: creator.kind === 'user' ? creator.userId : null,
+      bot: null,
+      botId: null,
+      botColor: null,
+      chessGame,
+      players: {
+        w: this.newSeat(seats.w),
+        b: this.newSeat(seats.b)
+      },
+      result: null,
+      resultReason: null,
+      winner: null,
+      botTimer: null,
+      botThinking: false,
+      clocks: room.timeControl.initialMs
+        ? {
+            initialMs: room.timeControl.initialMs,
+            incrementMs: room.timeControl.incrementMs,
+            whiteMs: room.timeControl.initialMs,
+            blackMs: room.timeControl.initialMs,
+            active: false
+          }
+        : null
+    });
+
+    this.sessions.set(id, session);
+    room.status = 'active';
+    room.gameId = id;
+    room.session = session;
+    if (room.timer) {
+      clearTimeout(room.timer);
+      room.timer = null;
+    }
+
+    this.logger.info(
+      `Partie personnalisee ${code} demarree: ${whiteName} contre ${blackName}`
+    );
+
+    return {
+      game: this.publicGame(session),
+      viewer: this.viewerForSession(session, identity),
+      room: this.roomPublic(room, identity)
+    };
+  }
+
   getGameForIdentity(gameId, identity) {
     if (!identity) throw new ForbiddenError();
 
@@ -420,7 +1030,7 @@ export class GameService {
       throw new ForbiddenError('Vous n avez pas acces a cette partie.');
     }
 
-    const sessionFromRow = this.buildBotSession(row);
+    const sessionFromRow = this.buildSessionFromRow(row);
     return {
       game: this.publicGame(sessionFromRow),
       viewer: this.viewerForSession(sessionFromRow, identity)
@@ -517,7 +1127,7 @@ export class GameService {
 
     const color = this.colorForIdentity(session, identity);
     if (!color) throw new ForbiddenError('Vous ne participez pas a cette partie.');
-    if (session.players[color].kind !== 'user') {
+    if (session.players[color].kind === 'bot') {
       throw new ForbiddenError('Ce siege est controle par le bot.');
     }
     if (session.chessGame.turn() !== color) {
@@ -563,9 +1173,10 @@ export class GameService {
   }
 
   finishSession(session, { result, reason, winner }) {
-    if (session.status === 'finished') return;
+    if (session.status === 'finished' || session.status === 'aborted') return;
 
     this.cancelBotMove(session);
+    this.clearDisconnectTimers(session);
     session.status = 'finished';
     session.result = result;
     session.resultReason = reason;
@@ -573,6 +1184,17 @@ export class GameService {
     session.endedAt = this.now().toISOString();
     session.chessGame.setResult(result);
     this.persist(session, { endedAt: session.endedAt });
+
+    if (session.roomCode) {
+      const room = this.rooms.get(session.roomCode);
+      if (room) {
+        room.status = 'finished';
+        if (room.timer) {
+          clearTimeout(room.timer);
+          room.timer = null;
+        }
+      }
+    }
 
     this.emitToGame(session.id, 'game:state', this.publicGame(session));
 
@@ -585,6 +1207,33 @@ export class GameService {
     this.logger.info(
       `Partie ${session.id} terminee: ${result} (${reason}), ${winnerLabel}`
     );
+  }
+
+  abortSession(session, reason) {
+    if (session.status === 'finished' || session.status === 'aborted') return;
+
+    this.cancelBotMove(session);
+    this.clearDisconnectTimers(session);
+    session.status = 'aborted';
+    session.result = '*';
+    session.resultReason = reason;
+    session.winner = null;
+    session.endedAt = this.now().toISOString();
+    this.persist(session, { endedAt: session.endedAt });
+
+    if (session.roomCode) {
+      const room = this.rooms.get(session.roomCode);
+      if (room) {
+        room.status = 'finished';
+        if (room.timer) {
+          clearTimeout(room.timer);
+          room.timer = null;
+        }
+      }
+    }
+
+    this.emitToGame(session.id, 'game:state', this.publicGame(session));
+    this.logger.alert(`Partie ${session.id} annulee (${reason})`);
   }
 
   resign({ gameId, identity }) {
@@ -727,16 +1376,37 @@ export class GameService {
 
   async shutdown() {
     for (const session of this.sessions.values()) {
-      if (session.status === 'active') {
+      this.cancelBotMove(session);
+      this.clearDisconnectTimers(session);
+
+      if (session.status !== 'active') continue;
+
+      if (session.mode === 'bot') {
         session.status = 'paused';
-        this.cancelBotMove(session);
         try {
           this.persist(session);
         } catch (error) {
           this.logger.error(`Impossible de sauvegarder la partie ${session.id} a l arret`, error);
         }
-      } else {
-        this.cancelBotMove(session);
+        continue;
+      }
+
+      session.status = 'aborted';
+      session.result = '*';
+      session.resultReason = 'server_restart';
+      session.winner = null;
+      session.endedAt = this.now().toISOString();
+      try {
+        this.persist(session, { endedAt: session.endedAt });
+      } catch (error) {
+        this.logger.error(`Impossible d archiver la partie ${session.id} a l arret`, error);
+      }
+    }
+
+    for (const room of this.rooms.values()) {
+      if (room.timer) {
+        clearTimeout(room.timer);
+        room.timer = null;
       }
     }
   }

@@ -50,6 +50,7 @@ const REASON_LABELS = {
   threefold_repetition: 'Triple répétition.',
   fifty_moves: 'Règle des cinquante coups.',
   disconnect: 'Déconnexion prolongée.',
+  both_disconnected: 'Les deux joueurs se sont déconnectés.',
   server_restart: 'Partie interrompue par un redémarrage du serveur.'
 };
 
@@ -61,6 +62,17 @@ let socket = null;
 let connected = false;
 let resultShown = false;
 let currentOrientation = 'w';
+let cursorAnimation = null;
+let cursorState = {
+  x: 0,
+  y: 0,
+  targetX: 0,
+  targetY: 0,
+  visible: false,
+  label: '',
+  color: null,
+  initialized: false
+};
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -93,6 +105,7 @@ function initials(name) {
 function playerStateLabel(seat, isSelf) {
   if (isSelf) return 'Vous';
   if (seat.kind === 'bot') return 'Bot';
+  if (!seat.connected && seat.reconnectDeadline) return 'Reconnexion...';
   return seat.connected ? 'En ligne' : 'Hors ligne';
 }
 
@@ -136,8 +149,113 @@ function renderPlayerStrip(container, seat, isSelf) {
 function renderPlayers() {
   const opponentColor = viewer.color === 'b' ? 'w' : 'b';
   const selfColor = viewer.color === 'b' ? 'b' : 'w';
-  renderPlayerStrip(opponentStrip, game.players[opponentColor], false);
+  const opponent = game.players[opponentColor];
+  renderPlayerStrip(opponentStrip, opponent, false);
   renderPlayerStrip(selfStrip, game.players[selfColor], true);
+
+  if (game.status !== 'active' || !opponent?.connected) {
+    hideOpponentCursor();
+  }
+}
+
+function hideOpponentCursor() {
+  if (cursorAnimation) {
+    cancelAnimationFrame(cursorAnimation);
+    cursorAnimation = null;
+  }
+  cursorState.visible = false;
+  cursorState.initialized = false;
+  board?.setOpponentCursor({ visible: false });
+}
+
+function stepOpponentCursor() {
+  if (!board) {
+    cursorAnimation = null;
+    return;
+  }
+
+  if (!cursorState.initialized) {
+    cursorState.x = cursorState.targetX;
+    cursorState.y = cursorState.targetY;
+    cursorState.initialized = true;
+  } else {
+    cursorState.x += (cursorState.targetX - cursorState.x) * 0.24;
+    cursorState.y += (cursorState.targetY - cursorState.y) * 0.24;
+  }
+
+  const distance =
+    Math.abs(cursorState.targetX - cursorState.x) +
+    Math.abs(cursorState.targetY - cursorState.y);
+
+  board.setOpponentCursor({
+    x: cursorState.x,
+    y: cursorState.y,
+    visible: cursorState.visible,
+    label: cursorState.label,
+    color: cursorState.color
+  });
+
+  if (cursorState.visible && distance > 0.002) {
+    cursorAnimation = requestAnimationFrame(stepOpponentCursor);
+  } else {
+    cursorAnimation = null;
+  }
+}
+
+function receiveCursor(payload) {
+  if (!payload || payload.color === viewer.color) return;
+  if (!payload.visible) {
+    hideOpponentCursor();
+    return;
+  }
+  if (!game || game.status !== 'active') return;
+
+  const x = Math.min(1, Math.max(0, Number(payload.x)));
+  const y = Math.min(1, Math.max(0, Number(payload.y)));
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+
+  const visualX = viewer.color === 'b' ? 1 - x : x;
+  const visualY = viewer.color === 'b' ? 1 - y : y;
+
+  if (!cursorState.visible) cursorState.initialized = false;
+  cursorState.targetX = visualX;
+  cursorState.targetY = visualY;
+  cursorState.visible = true;
+  cursorState.label = typeof payload.label === 'string' ? payload.label : '';
+  cursorState.color = payload.color === 'b' ? 'b' : 'w';
+
+  if (!cursorAnimation) cursorAnimation = requestAnimationFrame(stepOpponentCursor);
+}
+
+function attachCursorSending() {
+  if (!board) return;
+  const host = board.boardElement;
+  let lastSent = 0;
+
+  const send = (x, y, visible) => {
+    if (!socket?.connected || !game || game.status !== 'active') return;
+    socket.volatile.emit('game:cursor', { gameId, x, y, visible });
+  };
+
+  host.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch') return;
+    const rect = host.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const now = performance.now();
+    if (now - lastSent < 33) return;
+    lastSent = now;
+    const visualX = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const visualY = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+    send(
+      viewer.color === 'b' ? 1 - visualX : visualX,
+      viewer.color === 'b' ? 1 - visualY : visualY,
+      true
+    );
+  });
+
+  host.addEventListener('pointerleave', () => {
+    send(0, 0, false);
+  });
 }
 
 function renderMeta() {
@@ -149,7 +267,9 @@ function renderMeta() {
     botInfoSection.hidden = false;
     botDescriptionElement.textContent = game.bot.description;
   } else {
-    subtitleElement.textContent = 'Partie en cours.';
+    subtitleElement.textContent = game.roomCode
+      ? `Partie privée ${game.roomCode}`
+      : 'Partie en cours.';
     botInfoSection.hidden = true;
     botDescriptionElement.textContent = '';
   }
@@ -239,6 +359,7 @@ function showResult() {
   if (resultShown) return;
   resultShown = true;
 
+  hideOpponentCursor();
   resultEyebrow.textContent = resultEyebrowText(game);
   resultTitle.textContent = resultHeadline(game);
   resultReason.textContent = reasonLabel(game);
@@ -384,6 +505,7 @@ function connectSocket() {
 
   socket.on('disconnect', () => {
     connected = false;
+    hideOpponentCursor();
     refreshBoardState();
     showToast('Connexion interrompue. Tentative de reconnexion...', 'error', 6000);
   });
@@ -411,6 +533,8 @@ function connectSocket() {
     refreshBoardState();
     showToast(error.message ?? 'Action refusée.', 'error');
   });
+
+  socket.on('game:cursor', receiveCursor);
 }
 
 resignButton.addEventListener('click', async () => {
@@ -453,6 +577,7 @@ async function boot() {
     currentOrientation = viewer.color === 'b' ? 'b' : 'w';
     hideLoading();
     initBoard();
+    attachCursorSending();
     applyGameState(data.game, { animate: false });
     connectSocket();
   } catch (error) {
