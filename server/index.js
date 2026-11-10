@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import { Server } from 'socket.io';
 import { loadConfig } from './config.js';
 import { createApp } from './app.js';
+import { openDatabase } from './db/index.js';
 import { logger } from './utils/logger.js';
 
 dotenv.config({ quiet: true });
@@ -14,7 +15,14 @@ try {
   logger.fatal('Impossible de charger la configuration', error);
 }
 
-const app = createApp({ config, logger });
+let db;
+try {
+  db = openDatabase({ config, logger });
+} catch (error) {
+  logger.fatal('Impossible d ouvrir la base de donnees', error);
+}
+
+const app = createApp({ config, logger, db });
 const server = http.createServer(app);
 
 const io = new Server(server, {
@@ -39,9 +47,19 @@ server.on('error', (error) => {
 server.listen(config.port, config.host, () => {
   const displayHost = config.host === '0.0.0.0' ? 'localhost' : config.host;
   logger.info(`Fast Chess demarre sur http://${displayHost}:${config.port} (${config.nodeEnv})`);
+  logger.info(`Base de donnees: ${config.dbPath}`);
 });
 
 let shuttingDown = false;
+
+function closeDatabase() {
+  try {
+    db.close();
+  } catch (closeError) {
+    logger.error('Erreur lors de la fermeture de la base de donnees', closeError);
+    process.exitCode = 1;
+  }
+}
 
 function shutdown(signal) {
   if (shuttingDown) return;
@@ -51,12 +69,20 @@ function shutdown(signal) {
 
   io.close();
 
+  if (!server.listening) {
+    closeDatabase();
+    logger.info('Serveur arrete proprement');
+    return;
+  }
+
   server.close((error) => {
     if (error) {
       logger.error('Erreur lors de la fermeture du serveur', error);
       process.exitCode = 1;
       return;
     }
+
+    closeDatabase();
     logger.info('Serveur arrete proprement');
   });
 

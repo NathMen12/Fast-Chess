@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inscription - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <section class="card auth-card">
+        <span class="hero__eyebrow">Compte</span>
+        <h1>Créer un compte</h1>
+        <p class="auth-card__lead">
+          Votre classement démarre à 1200 points ELO.
+        </p>
+
+        <form id="register-form" novalidate>
+          <div class="field">
+            <label for="username">Pseudo</label>
+            <input
+              id="username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              minlength="3"
+              maxlength="20"
+              pattern="[A-Za-z0-9_-]{3,20}"
+              title="3 à 20 caractères: lettres non accentuées, chiffres, tiret ou underscore."
+              required
+            >
+            <span class="hint">3 à 20 caractères, sans espace ni accent.</span>
+          </div>
+
+          <div class="field">
+            <label for="password">Mot de passe</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              maxlength="72"
+              required
+            >
+            <span class="hint">8 caractères minimum.</span>
+          </div>
+
+          <div class="field">
+            <label for="password-confirmation">Confirmer le mot de passe</label>
+            <input
+              id="password-confirmation"
+              name="password-confirmation"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              maxlength="72"
+              required
+            >
+          </div>
+
+          <p id="form-message" class="form-message" role="alert" tabindex="-1" hidden></p>
+
+          <button class="button button--block" type="submit" id="register-submit">Créer mon compte</button>
+        </form>
+
+        <p class="auth-card__switch">
+          Déjà un compte ?
+          <a id="login-link" href="/login">Se connecter</a>
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Plateforme d'échecs en ligne</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/ui.js"></script>
+  <script type="module" src="/static/js/register.js"></script>
+</body>
+</html>

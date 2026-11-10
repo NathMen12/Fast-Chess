@@ -1,0 +1,59 @@
+export class ApiError extends Error {
+  constructor(message, { status = 0, code = null } = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export async function api(path, { method = 'GET', body, headers = {} } = {}) {
+  let response;
+  try {
+    response = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: {
+        accept: 'application/json',
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+        ...headers
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    });
+  } catch (cause) {
+    throw new ApiError('Impossible de joindre le serveur.', { status: 0 });
+  }
+
+  const contentType = response.headers.get('content-type') ?? '';
+  let data = null;
+
+  if (contentType.includes('application/json')) {
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!response.ok) {
+    throw new ApiError(data?.error ?? 'La requete a echoue.', {
+      status: response.status,
+      code: data?.code ?? null
+    });
+  }
+
+  return data;
+}
+
+export function safeNextPath(fallback = '/') {
+  const params = new URLSearchParams(window.location.search);
+  const next = params.get('next');
+  if (!next) return fallback;
+  if (!next.startsWith('/') || next.startsWith('//')) return fallback;
+  return next;
+}
+
+export function loginUrlForCurrentPage() {
+  const next = `${window.location.pathname}${window.location.search}`;
+  return `/login?next=${encodeURIComponent(next)}`;
+}

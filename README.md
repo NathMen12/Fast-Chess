@@ -5,8 +5,21 @@ le matchmaking et le classement ELO.
 
 ## Etat du projet
 
-Le projet est construit par etapes. Cette etape couvre le socle technique : configuration,
-journalisation, serveur Express, securite de base et page d'accueil.
+Le projet est construit par etapes. Le socle technique, l'echiquier et les comptes sont en place :
+configuration, journalisation, serveur Express, securite de base, page d'accueil, moteur chess.js,
+plateau anime, inscription, connexion, profil et base SQLite.
+
+## Comptes
+
+- Pseudo : 3 a 20 caracteres, lettres non accentuees, chiffres, tiret ou underscore.
+- Mot de passe : 8 caracteres minimum, 72 octets maximum, hache avec bcrypt.
+- Classement initial : 1200 points ELO.
+- Session : JWT signe, stocke dans un cookie HttpOnly, SameSite Lax, 30 jours.
+- Deconnexion : le cookie est supprime. Le jeton JWT etant sans etat, il reste valide
+  jusqu'a son expiration si son porteur en conserve une copie; il ne doit jamais etre expose
+  au JavaScript de la page.
+- Les parties personnalisees creent une identite invite separee, sans mot de passe.
+  Tout invité est affiche `Anonymous Player`.
 
 ## Prerequis
 

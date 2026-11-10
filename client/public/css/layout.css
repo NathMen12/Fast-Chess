@@ -135,3 +135,52 @@ main {
     padding-block: var(--space-6) var(--space-7);
   }
 }
+
+.account-link {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.account-link:hover {
+  text-decoration: none;
+}
+
+.account-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.account-elo {
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  font-family: var(--font-mono);
+}
+
+.account-message {
+  max-width: 220px;
+  font-size: 0.78rem;
+}
+
+.button--small {
+  min-height: 36px;
+  padding-inline: var(--space-3);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 720px) {
+  .site-nav {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .site-nav__actions {
+    margin-left: auto;
+  }
+
+  .account-link {
+    align-items: flex-start;
+  }
+}

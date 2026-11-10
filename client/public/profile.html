@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profil - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <header class="page-header">
+        <div>
+          <span class="hero__eyebrow">Profil</span>
+          <h1 id="profile-username">Profil</h1>
+          <p id="profile-meta" class="hint">Chargement du compte...</p>
+        </div>
+        <a class="button" href="/training">Jouer une partie</a>
+      </header>
+
+      <p id="profile-message" class="form-message" role="alert" tabindex="-1" hidden></p>
+
+      <section class="profile-grid" aria-label="Statistiques du compte">
+        <article class="card profile-stat">
+          <span class="profile-stat__label">Classement</span>
+          <strong class="profile-stat__value"><span id="profile-elo">-</span> <small>ELO</small></strong>
+          <p>Classement initial: 1200 points.</p>
+        </article>
+        <article class="card profile-stat">
+          <span class="profile-stat__label">Parties jouées</span>
+          <strong class="profile-stat__value" id="profile-games">0</strong>
+          <p>Historique des parties classées et d'entraînement.</p>
+        </article>
+        <article class="card profile-stat">
+          <span class="profile-stat__label">Membre depuis</span>
+          <strong class="profile-stat__value profile-stat__value--date" id="profile-since">-</strong>
+          <p>Compte Fast Chess.</p>
+        </article>
+      </section>
+
+      <section class="card profile-history" aria-labelledby="history-title">
+        <div class="section-heading">
+          <h2 id="history-title">Historique des parties</h2>
+        </div>
+        <p class="empty-state" id="history-empty">
+          Aucune partie enregistrée pour le moment. Lancez votre première partie d'entraînement
+          ou attendez votre premier match classé.
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Plateforme d'échecs en ligne</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/ui.js"></script>
+  <script type="module" src="/static/js/profile.js"></script>
+</body>
+</html>

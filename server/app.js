@@ -2,6 +2,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import { createUsersRepository } from './db/users.js';
+import { createIdentityMiddleware, requirePageUser } from './auth/middleware.js';
+import { createAuthRouter } from './routes/auth.js';
+import { createUsersRouter } from './routes/users.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(here, '..');
@@ -12,11 +17,13 @@ function page(name) {
   return path.join(publicDir, name);
 }
 
-export function createApp({ config, logger }) {
+export function createApp({ config, logger, db }) {
   if (!config) throw new Error('createApp: configuration manquante.');
   if (!logger) throw new Error('createApp: logger manquant.');
+  if (!db) throw new Error('createApp: base de donnees manquante.');
 
   const app = express();
+  const users = createUsersRepository(db);
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -48,6 +55,8 @@ export function createApp({ config, logger }) {
   );
 
   app.use(express.json({ limit: '32kb', strict: true }));
+  app.use(cookieParser());
+  app.use(createIdentityMiddleware({ config, users }));
 
   app.use(
     '/assets',
@@ -103,6 +112,30 @@ export function createApp({ config, logger }) {
     res.sendFile(page('favicon.svg'));
   });
 
+  app.use('/api/auth', createAuthRouter({ config, users, logger }));
+  app.use('/api/users', createUsersRouter({ users }));
+
+  app.get('/login', (req, res) => {
+    if (req.user) {
+      res.redirect('/');
+      return;
+    }
+    res.sendFile(page('login.html'));
+  });
+
+  app.get('/register', (req, res) => {
+    if (req.user) {
+      res.redirect('/');
+      return;
+    }
+    res.sendFile(page('register.html'));
+  });
+
+  app.get('/profile', requirePageUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('profile.html'));
+  });
+
   app.get('/', (req, res) => {
     res.sendFile(page('index.html'));
   });
@@ -129,9 +162,11 @@ export function createApp({ config, logger }) {
     }
 
     if (isApi) {
-      res.status(status).json({
+      const payload = {
         error: status >= 500 ? 'Erreur interne du serveur.' : error.message
-      });
+      };
+      if (status < 500 && error.code) payload.code = error.code;
+      res.status(status).json(payload);
       return;
     }
 
