@@ -2,7 +2,7 @@ import { parentPort } from 'node:worker_threads';
 import { chooseBotMove } from './engine.js';
 
 if (!parentPort) {
-  throw new Error('Le worker de bots doit etre execute dans un worker thread.');
+  throw new Error('Le worker de bots doit être execute dans un worker thread.');
 }
 
 parentPort.on('message', (message) => {

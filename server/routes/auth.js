@@ -20,7 +20,7 @@ export function createAuthRouter({ config, users, logger }) {
   const authLimiter = createRateLimiter({
     windowMs: 10 * 60 * 1000,
     max: 30,
-    message: 'Trop de tentatives de connexion. Reessayez dans quelques minutes.',
+    message: 'Trop de tentatives de connexion. Réessayez dans quelques minutes.',
     logger
   });
 
@@ -42,13 +42,13 @@ export function createAuthRouter({ config, users, logger }) {
       });
     } catch (error) {
       if (isUsernameTaken(error)) {
-        throw new ConflictError('Ce pseudo est deja utilise.');
+        throw new ConflictError('Ce pseudo est déjà utilise.');
       }
       throw error;
     }
 
     setSessionCookie(res, signUserToken(user, config), config);
-    logger.info(`Nouveau compte cree: ${user.username}`);
+    logger.info(`Nouveau compte créé: ${user.username}`);
 
     res.status(201).json({ user: users.toPublic(user) });
   });
@@ -62,12 +62,12 @@ export function createAuthRouter({ config, users, logger }) {
       : await verifyDummyPassword(password);
 
     if (!valid || !user) {
-      logger.alert(`Echec de connexion pour ${username} depuis ${req.ip}`);
+      logger.alert(`Échec de connexion pour ${username} depuis ${req.ip}`);
       throw new UnauthorizedError('Pseudo ou mot de passe incorrect.');
     }
 
     setSessionCookie(res, signUserToken(user, config), config);
-    logger.info(`Connexion reussie: ${user.username}`);
+    logger.info(`Connexion réussie: ${user.username}`);
 
     res.json({ user: users.toPublic(user) });
   });
@@ -75,7 +75,7 @@ export function createAuthRouter({ config, users, logger }) {
   router.post('/logout', (req, res) => {
     clearSessionCookie(res, config);
     if (req.user) {
-      logger.info(`Deconnexion: ${req.user.username}`);
+      logger.info(`Déconnexion: ${req.user.username}`);
     }
     res.status(204).end();
   });
@@ -94,7 +94,7 @@ export function createAuthRouter({ config, users, logger }) {
     }
 
     ensureGuestIdentity(req, res, config);
-    logger.info('Identite invite creee');
+    logger.info('Identite invite créée');
 
     res.json({ guest: true });
   });

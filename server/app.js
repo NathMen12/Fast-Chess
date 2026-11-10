@@ -36,7 +36,7 @@ export function createApp({
   if (!friends) throw new Error('createApp: depot amis manquant.');
   if (!presence) throw new Error('createApp: service de presence manquant.');
   if (!notifications) throw new Error('createApp: service de notifications manquant.');
-  if (!inviteService) throw new Error('createApp: service d invitations manquant.');
+  if (!inviteService) throw new Error("createApp: service d'invitations manquant.");
 
   const app = express();
 

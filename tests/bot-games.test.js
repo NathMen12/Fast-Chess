@@ -178,7 +178,7 @@ test('retourne l historique du joueur apres un abandon', async (t) => {
   assert.equal(history.data.total, 1);
   assert.equal(history.data.games.length, 1);
   assert.equal(history.data.games[0].outcome, 'loss');
-  assert.equal(history.data.games[0].opponent, 'Tempete');
+  assert.equal(history.data.games[0].opponent, 'Tempête');
   assert.equal(history.data.games[0].eloDelta, null);
 
   const saved = await request(server.baseUrl, '/api/saved-games', { jar });

@@ -19,16 +19,16 @@ function readInteger(env, key, fallback, constraints, issues) {
   if (raw === '') return fallback;
 
   if (!/^-?\d+$/.test(raw)) {
-    issues.push(`${key} doit etre un entier (valeur recue: ${raw}).`);
+    issues.push(`${key} doit être un entier (valeur reçue: ${raw}).`);
     return fallback;
   }
 
   const value = Number.parseInt(raw, 10);
   if (constraints.min !== undefined && value < constraints.min) {
-    issues.push(`${key} doit etre superieur ou egal a ${constraints.min}.`);
+    issues.push(`${key} doit être superieur ou egal a ${constraints.min}.`);
   }
   if (constraints.max !== undefined && value > constraints.max) {
-    issues.push(`${key} doit etre inferieur ou egal a ${constraints.max}.`);
+    issues.push(`${key} doit être inferieur ou egal a ${constraints.max}.`);
   }
   return value;
 }
@@ -68,7 +68,7 @@ export function loadConfig(env = process.env) {
   }
 
   if (queueMaxRange < queueBaseRange) {
-    issues.push('QUEUE_MAX_RANGE doit etre superieur ou egal a QUEUE_BASE_RANGE.');
+    issues.push('QUEUE_MAX_RANGE doit être superieur ou egal a QUEUE_BASE_RANGE.');
   }
 
   const isProduction = nodeEnv === 'production';

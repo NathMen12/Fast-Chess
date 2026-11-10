@@ -10,7 +10,7 @@ function respond(ack, payload) {
 function publicError(error) {
   if (error?.status && error.status < 500) {
     return {
-      message: error.message ?? 'Requete refusee.',
+      message: error.message ?? 'Requête refusée.',
       code: error.code ?? 'bad_request'
     };
   }
@@ -106,9 +106,9 @@ export function createRealtime({
       } catch (error) {
         const payloadError = publicError(error);
         if (error?.status && error.status < 500) {
-          logger.alert(`File d attente refusee: ${payloadError.message}`);
+          logger.alert(`File d'attente refusée: ${payloadError.message}`);
         } else {
-          logger.error('Echec de jointure de file', error);
+          logger.error('Échec de jointure de file', error);
         }
         socket.emit('queue:error', payloadError);
         respond(ack, { ok: false, ...payloadError });
@@ -153,7 +153,7 @@ export function createRealtime({
         socket.emit('game:joined', state);
         respond(ack, { ok: true, ...state });
       } catch (error) {
-        handleError(socket, error, 'Echec de la jointure de partie');
+        handleError(socket, error, 'Échec de la jointure de partie');
         respond(ack, { ok: false, ...publicError(error) });
       }
     });
@@ -173,7 +173,7 @@ export function createRealtime({
         });
         respond(ack, { ok: true, game });
       } catch (error) {
-        handleError(socket, error, 'Coup refuse');
+        handleError(socket, error, 'Coup refusé');
         respond(ack, { ok: false, ...publicError(error) });
       }
     });
@@ -190,7 +190,7 @@ export function createRealtime({
         });
         respond(ack, { ok: true, game });
       } catch (error) {
-        handleError(socket, error, 'Abandon refuse');
+        handleError(socket, error, 'Abandon refusé');
         respond(ack, { ok: false, ...publicError(error) });
       }
     });
@@ -219,12 +219,12 @@ export function createRealtime({
           visible: payload?.visible !== false
         });
       } catch (error) {
-        handleError(socket, error, 'Curseur refuse');
+        handleError(socket, error, 'Curseur refusé');
       }
     });
 
     socket.on('disconnect', (reason) => {
-      logger.info(`Deconnexion socket: ${label} (${reason})`);
+      logger.info(`Déconnexion socket: ${label} (${reason})`);
       matchmaking.leaveSocket(socket.id);
 
       if (socket.data.account) {

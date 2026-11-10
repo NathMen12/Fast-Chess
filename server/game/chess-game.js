@@ -204,13 +204,13 @@ export class ChessGame {
     }
 
     if (from === to) {
-      throw new ChessMoveError('La case de depart et la case d arrivee sont identiques.', {
+      throw new ChessMoveError("La case de départ et la case d'arrivée sont identiques.", {
         code: 'invalid_move_format'
       });
     }
 
     if (this.chess.isGameOver()) {
-      throw new ChessMoveError('La partie est terminee.', {
+      throw new ChessMoveError('La partie est terminée.', {
         status: 409,
         code: 'game_over'
       });
@@ -226,11 +226,11 @@ export class ChessGame {
         ...(promotion ? { promotion } : {})
       });
     } catch (error) {
-      throw new ChessMoveError('Coup illegal.', { cause: error });
+      throw new ChessMoveError('Coup illégal.', { cause: error });
     }
 
     if (!move) {
-      throw new ChessMoveError('Coup illegal.');
+      throw new ChessMoveError('Coup illégal.');
     }
 
     return {

@@ -46,10 +46,10 @@ export class Matchmaking {
   join(user, mode, socketId, nowMs = Date.now()) {
     if (!user) throw new ForbiddenError('Un compte est requis pour ce mode.');
     if (!MODES.has(mode)) {
-      throw new AppError('File d attente invalide.', { status: 400, code: 'invalid_queue' });
+      throw new AppError("File d'attente invalide.", { status: 400, code: 'invalid_queue' });
     }
     if (this.gameService.hasActiveHumanGame(user.id)) {
-      throw new ConflictError('Vous avez deja une partie en cours.');
+      throw new ConflictError('Vous avez déjà une partie en cours.');
     }
 
     const existing = this.queues.ranked.get(user.id) ?? this.queues.training.get(user.id);
@@ -109,7 +109,7 @@ export class Matchmaking {
         if (this.gameService.hasActiveHumanGame(userId)) {
           queue.delete(userId);
           this.notify(userId, 'queue:error', {
-            message: 'Vous avez deja une partie en cours. La recherche est annulee.',
+            message: 'Vous avez déjà une partie en cours. La recherche est annulée.',
             code: 'active_game'
           });
           continue;
@@ -205,10 +205,10 @@ export class Matchmaking {
         `Match ${mode}: ${entries[0].username} contre ${entries[1].username} (${result.game.id})`
       );
     } catch (error) {
-      this.logger.error('Echec de creation d un match', error);
+      this.logger.error("Échec de création d'un match", error);
       for (const entry of entries) {
         this.notify(entry.userId, 'queue:error', {
-          message: 'Le match n a pas pu demarrer. Relancez la recherche.',
+          message: "Le match n'a pas pu démarrer. Relancez la recherche.",
           code: 'match_failed'
         });
       }

@@ -5,7 +5,7 @@ import { createRateLimiter } from '../utils/rate-limit.js';
 
 function readObjectBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw new AppError('Requete invalide.', { status: 400, code: 'invalid_body' });
+    throw new AppError('Requête invalide.', { status: 400, code: 'invalid_body' });
   }
   return body;
 }
@@ -15,7 +15,7 @@ export function createInvitesRouter({ inviteService, logger }) {
   const inviteLimiter = createRateLimiter({
     windowMs: 10 * 60 * 1000,
     max: 30,
-    message: 'Trop d invitations envoyees. Reessayez plus tard.',
+    message: "Trop d'invitations envoyées. Réessayez plus tard.",
     logger
   });
 

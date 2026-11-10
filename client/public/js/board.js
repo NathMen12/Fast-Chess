@@ -90,7 +90,7 @@ export class Board {
 
     this.boardElement = createElement('div', 'board');
     this.boardElement.setAttribute('role', 'grid');
-    this.boardElement.setAttribute('aria-label', 'Echiquier');
+    this.boardElement.setAttribute('aria-label', 'Échiquier');
     this.boardElement.tabIndex = 0;
 
     this.squaresElement = createElement('div', 'board__squares');
@@ -454,7 +454,7 @@ export class Board {
     try {
       this.boardElement.setPointerCapture(event.pointerId);
     } catch {
-      // Certains navigateurs refusent la capture apres un evenement synthetique.
+      // Certains navigateurs refusent la capture après un événement synthetique.
     }
 
     const piece = this.getPiece(square);
@@ -515,7 +515,7 @@ export class Board {
     try {
       this.boardElement.releasePointerCapture(event.pointerId);
     } catch {
-      // La capture peut deja etre liberee.
+      // La capture peut déjà être liberee.
     }
 
     this.boardElement.classList.remove('is-dragging');

@@ -32,7 +32,7 @@ export function createBotPool({ size = 2, logger, taskTimeoutMs = 5000 } = {}) {
       if (state.dead) return;
       handleWorkerFailure(
         state,
-        new Error(`Le worker de bots s'est arrete avec le code ${code}.`)
+        new Error(`Le worker de bots s'est arrêté avec le code ${code}.`)
       );
     });
 
@@ -54,7 +54,7 @@ export function createBotPool({ size = 2, logger, taskTimeoutMs = 5000 } = {}) {
     if (task.state) task.state.currentId = null;
 
     if (error) {
-      task.reject(new Error(error.message ?? 'Echec du moteur de bots.'));
+      task.reject(new Error(error.message ?? 'Échec du moteur de bots.'));
     } else {
       task.resolve(result);
     }
@@ -66,7 +66,7 @@ export function createBotPool({ size = 2, logger, taskTimeoutMs = 5000 } = {}) {
     if (state.dead) return;
     state.dead = true;
 
-    logger?.error('Worker de bots en echec', error);
+    logger?.error('Worker de bots en échec', error);
 
     const task = state.currentId !== null ? tasks.get(state.currentId) : null;
     if (task) {
@@ -74,14 +74,14 @@ export function createBotPool({ size = 2, logger, taskTimeoutMs = 5000 } = {}) {
       task.state = null;
       finishTask(task, { message: error?.message ?? 'Worker indisponible.' });
       if (!stillCurrent) {
-        // La tache a deja ete terminee par un autre chemin.
+        // La tache a déjà ete terminée par un autre chemin.
       }
     }
 
     try {
       state.worker.terminate();
     } catch {
-      // Le worker est peut etre deja termine.
+      // Le worker est peut-être déjà terminé.
     }
 
     const index = workers.indexOf(state);
@@ -111,7 +111,7 @@ export function createBotPool({ size = 2, logger, taskTimeoutMs = 5000 } = {}) {
         if (!pending) return;
         pending.state = null;
         finishTask(pending, { message: 'Le moteur de bots a depasse le temps imparti.' });
-        handleWorkerFailure(state, new Error('Delai du moteur de bots depasse.'));
+        handleWorkerFailure(state, new Error('Délai du moteur de bots depasse.'));
       }, task.timeoutMs);
 
       state.worker.postMessage({

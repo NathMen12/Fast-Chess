@@ -31,25 +31,25 @@ export class InviteService {
   create(fromUser, friendUserId, mode) {
     if (!fromUser) throw new ForbiddenError();
     if (!INVITE_MODES.has(mode)) {
-      throw new ConflictError('Mode d invitation invalide.');
+      throw new ConflictError("Mode d'invitation invalide.");
     }
 
     const friend = this.users.findById(friendUserId);
     if (!friend) throw new NotFoundError('Joueur introuvable.');
     if (friend.id === fromUser.id) {
-      throw new ConflictError('Vous ne pouvez pas vous inviter vous-meme.');
+      throw new ConflictError('Vous ne pouvez pas vous inviter vous-même.');
     }
     if (!this.friends.areFriends(fromUser.id, friend.id)) {
-      throw new ForbiddenError('Vous devez etre amis pour vous inviter.');
+      throw new ForbiddenError('Vous devez être amis pour vous inviter.');
     }
     if (!this.presence.isOnline(friend.id)) {
       throw new ConflictError('Cet ami est hors ligne.');
     }
     if (this.gameService.hasActiveHumanGame(fromUser.id)) {
-      throw new ConflictError('Vous avez deja une partie en cours.');
+      throw new ConflictError('Vous avez déjà une partie en cours.');
     }
     if (this.gameService.hasActiveHumanGame(friend.id)) {
-      throw new ConflictError('Cet ami a deja une partie en cours.');
+      throw new ConflictError('Cet ami a déjà une partie en cours.');
     }
 
     let roomCode = null;
@@ -81,7 +81,7 @@ export class InviteService {
     this.invites.set(invite.id, invite);
     this.notifications.toUser(friend.id, 'invite:received', this.publicInvite(invite));
     this.logger.info(
-      `Invitation ${mode} envoyee de ${fromUser.username} a ${friend.username}`
+      `Invitation ${mode} envoyée de ${fromUser.username} a ${friend.username}`
     );
 
     return {
@@ -101,7 +101,7 @@ export class InviteService {
       mode: invite.mode,
       status: 'expired'
     });
-    this.logger.info(`Invitation ${invite.id} expiree`);
+    this.logger.info(`Invitation ${invite.id} expirée`);
   }
 
   cleanup(invite) {
@@ -116,14 +116,14 @@ export class InviteService {
           userId: invite.fromUser.id
         });
       } catch (error) {
-        this.logger.error('Impossible d annuler la salle de l invitation', error);
+        this.logger.error("Impossible d'annuler la salle de l'invitation", error);
       }
     }
   }
 
   respond(inviteId, responder, accept) {
     const invite = this.invites.get(inviteId);
-    if (!invite) throw new NotFoundError('Invitation introuvable ou expiree.');
+    if (!invite) throw new NotFoundError('Invitation introuvable ou expirée.');
     if (invite.toUserId !== responder.id) {
       throw new ForbiddenError('Cette invitation ne vous est pas destinee.');
     }
@@ -166,7 +166,7 @@ export class InviteService {
       }
 
       const fromUser = this.users.findById(invite.fromUser.id);
-      if (!fromUser) throw new NotFoundError('Createur de l invitation introuvable.');
+      if (!fromUser) throw new NotFoundError("Créateur de l'invitation introuvable.");
       const result = this.gameService.createHumanGame({
         mode: 'training',
         players: [fromUser, responder]

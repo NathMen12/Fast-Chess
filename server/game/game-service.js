@@ -158,7 +158,7 @@ export class GameService {
       }
       if (!this.rooms.has(code)) return code;
     }
-    throw new AppError('Impossible de generer un code de salle.', {
+    throw new AppError('Impossible de générer un code de salle.', {
       status: 503,
       code: 'room_code_failed'
     });
@@ -173,18 +173,18 @@ export class GameService {
 
   loadSeedGame(userId, seedGameId) {
     const row = this.games.findById(seedGameId);
-    if (!row) throw new NotFoundError('Partie sauvegardee introuvable.');
+    if (!row) throw new NotFoundError('Partie sauvegardée introuvable.');
     if (row.mode !== 'bot') {
-      throw new AppError('Seules les parties sauvegardees contre un bot peuvent etre chargees.', {
+      throw new AppError('Seules les parties sauvegardées contre un bot peuvent être chargées.', {
         status: 400,
         code: 'invalid_seed'
       });
     }
     if (row.createdByUserId !== userId && row.whiteUserId !== userId && row.blackUserId !== userId) {
-      throw new ForbiddenError('Cette partie sauvegardee ne vous appartient pas.');
+      throw new ForbiddenError('Cette partie sauvegardée ne vous appartient pas.');
     }
     if (!['paused', 'active'].includes(row.status)) {
-      throw new ConflictError('Cette partie sauvegardee est terminee.');
+      throw new ConflictError('Cette partie sauvegardée est terminée.');
     }
 
     const playerColor = row.whiteUserId === userId ? 'w' : 'b';
@@ -559,14 +559,14 @@ export class GameService {
           : session.players.b.kind === 'user' && session.players.b.userId === userId
             ? session.players.b
             : null;
-      if (humanSeat) this.pauseSession(session, 'deconnexion');
+      if (humanSeat) this.pauseSession(session, 'déconnexion');
     }
   }
 
   pauseBotGameOnEmpty(gameId) {
     const session = this.sessions.get(gameId);
     if (session && session.mode === 'bot' && session.status === 'active') {
-      this.pauseSession(session, 'deconnexion');
+      this.pauseSession(session, 'déconnexion');
     }
   }
 
@@ -615,7 +615,7 @@ export class GameService {
     seat.connected = false;
 
     if (session.mode === 'bot') {
-      this.pauseSession(session, 'deconnexion');
+      this.pauseSession(session, 'déconnexion');
       return;
     }
 
@@ -635,7 +635,7 @@ export class GameService {
     seat.disconnectTimer.unref?.();
 
     this.logger.alert(
-      `${seat.name} deconnecte de la partie ${gameId}; forfait dans ${Math.round(
+      `${seat.name} déconnecté de la partie ${gameId}; forfait dans ${Math.round(
         this.config.disconnectGraceMs / 1000
       )} s`
     );
@@ -731,11 +731,11 @@ export class GameService {
       throw new AppError('Deux joueurs sont requis.', { status: 400, code: 'invalid_players' });
     }
     if (players[0].id === players[1].id) {
-      throw new ConflictError('Un joueur ne peut pas jouer contre lui-meme.');
+      throw new ConflictError('Un joueur ne peut pas jouer contre lui-même.');
     }
     for (const player of players) {
       if (this.hasActiveHumanGame(player.id)) {
-        throw new ConflictError('Ce joueur a deja une partie en cours.');
+        throw new ConflictError('Ce joueur a déjà une partie en cours.');
       }
     }
 
@@ -834,7 +834,7 @@ export class GameService {
     this.setStartTimer(session);
 
     this.logger.info(
-      `Partie ${mode} creee: ${white.username} (Blancs) contre ${black.username} (Noirs)`
+      `Partie ${mode} créée: ${white.username} (Blancs) contre ${black.username} (Noirs)`
     );
 
     return {
@@ -1006,7 +1006,7 @@ export class GameService {
     this.prepareSeats(session);
     this.sessions.set(id, session);
 
-    this.logger.info(`Partie d'entrainement creee: ${user.username} contre ${bot.name}`);
+    this.logger.info(`Partie d'entraînement créée: ${user.username} contre ${bot.name}`);
 
     if (this.isBotTurn(session)) {
       this.scheduleBotMove(session);
@@ -1024,7 +1024,7 @@ export class GameService {
         throw new ForbiddenError('Cette partie ne vous appartient pas.');
       }
       if (existing.status === 'finished' || existing.status === 'aborted') {
-        throw new ConflictError('Cette partie est terminee.');
+        throw new ConflictError('Cette partie est terminée.');
       }
       if (existing.status === 'paused') {
         existing.status = 'active';
@@ -1037,7 +1037,7 @@ export class GameService {
 
     const row = this.games.findById(gameId);
     if (!row) throw new NotFoundError('Partie introuvable.');
-    if (row.mode !== 'bot') throw new AppError('Cette partie ne peut pas etre reprise ici.', {
+    if (row.mode !== 'bot') throw new AppError('Cette partie ne peut pas être reprise ici.', {
       status: 400,
       code: 'not_resumable'
     });
@@ -1045,7 +1045,7 @@ export class GameService {
       throw new ForbiddenError('Cette partie ne vous appartient pas.');
     }
     if (!['paused', 'active'].includes(row.status)) {
-      throw new ConflictError('Cette partie est terminee.');
+      throw new ConflictError('Cette partie est terminée.');
     }
 
     const session = this.buildBotSession(row);
@@ -1063,7 +1063,7 @@ export class GameService {
   createCustomRoom(identity, { color = 'w', timeControl = '10+0', seedGameId = null } = {}) {
     const profile = this.identityProfile(identity);
     if (profile.kind === 'user' && this.hasActiveHumanGame(profile.userId)) {
-      throw new ConflictError('Vous avez deja une partie en cours.');
+      throw new ConflictError('Vous avez déjà une partie en cours.');
     }
     if (!VALID_CUSTOM_COLORS.has(color)) {
       throw new AppError('Couleur invalide.', { status: 400, code: 'invalid_color' });
@@ -1077,7 +1077,7 @@ export class GameService {
     let seed = null;
     if (seedGameId) {
       if (profile.kind !== 'user') {
-        throw new ForbiddenError('Connectez-vous pour charger une partie sauvegardee.');
+        throw new ForbiddenError('Connectez-vous pour charger une partie sauvegardée.');
       }
       seed = this.loadSeedGame(profile.userId, seedGameId);
     }
@@ -1108,12 +1108,12 @@ export class GameService {
       if (room.status !== 'waiting') return;
       this.rooms.delete(room.code);
       room.status = 'expired';
-      this.logger.info(`Salle personnalisee expiree: ${room.code}`);
+      this.logger.info(`Salle personnalisée expirée: ${room.code}`);
     }, ROOM_TTL_MS);
     room.timer.unref?.();
 
     this.rooms.set(code, room);
-    this.logger.info(`Salle personnalisee creee: ${code} par ${profile.name}`);
+    this.logger.info(`Salle personnalisée créée: ${code} par ${profile.name}`);
 
     return this.roomPublic(room, identity);
   }
@@ -1127,7 +1127,7 @@ export class GameService {
     const room = this.rooms.get(this.normalizeRoomCode(code));
     if (!room) return false;
     if (!this.identityMatches(room.creator, identity)) {
-      throw new ForbiddenError('Seul le createur peut annuler cette salle.');
+      throw new ForbiddenError('Seul le créateur peut annuler cette salle.');
     }
     if (room.status !== 'waiting') return false;
 
@@ -1137,17 +1137,17 @@ export class GameService {
     }
     room.status = 'cancelled';
     this.rooms.delete(room.code);
-    this.logger.info(`Salle personnalisee annulee: ${room.code}`);
+    this.logger.info(`Salle personnalisée annulée: ${room.code}`);
     return true;
   }
 
   updateCustomRoom(code, identity, patch = {}) {
     const room = this.findRoom(code);
     if (!this.identityMatches(room.creator, identity)) {
-      throw new ForbiddenError('Seul le createur peut modifier cette salle.');
+      throw new ForbiddenError('Seul le créateur peut modifier cette salle.');
     }
     if (room.status !== 'waiting') {
-      throw new ConflictError('Les reglages sont verrouilles une fois la partie commencee.');
+      throw new ConflictError('Les réglages sont verrouillés une fois la partie commencée.');
     }
 
     if (patch.color !== undefined) {
@@ -1170,7 +1170,7 @@ export class GameService {
         room.seed = null;
       } else {
         if (room.creator.kind !== 'user') {
-          throw new ForbiddenError('Connectez-vous pour charger une partie sauvegardee.');
+          throw new ForbiddenError('Connectez-vous pour charger une partie sauvegardée.');
         }
         room.seed = this.loadSeedGame(room.creator.userId, patch.seedGameId);
       }
@@ -1184,16 +1184,16 @@ export class GameService {
     const joiner = this.identityProfile(identity);
 
     if (this.identityMatches(room.creator, identity)) {
-      throw new ConflictError('Vous etes deja le createur de cette salle.');
+      throw new ConflictError('Vous etes déjà le créateur de cette salle.');
     }
     if (room.status !== 'waiting' || room.gameId) {
-      throw new ConflictError('Cette partie a deja commence ou est terminee.');
+      throw new ConflictError('Cette partie a déjà commence ou est terminée.');
     }
     if (joiner.userId && this.hasActiveHumanGame(joiner.userId)) {
-      throw new ConflictError('Vous avez deja une partie en cours.');
+      throw new ConflictError('Vous avez déjà une partie en cours.');
     }
     if (room.creator.userId && this.hasActiveHumanGame(room.creator.userId)) {
-      throw new ConflictError('Le createur a deja une partie en cours.');
+      throw new ConflictError('Le créateur a déjà une partie en cours.');
     }
 
     const creator = {
@@ -1228,14 +1228,14 @@ export class GameService {
     if (room.seed) {
       chessGame = new ChessGame({ pgn: room.seed.pgn });
       if (chessGame.isGameOver()) {
-        throw new ConflictError('La partie sauvegardee selectionnee est terminee.');
+        throw new ConflictError('La partie sauvegardée sélectionnée est terminée.');
       }
     } else {
       chessGame = new ChessGame();
     }
 
     chessGame.setHeaders({
-      Event: 'Fast Chess - Personnalisee',
+      Event: 'Fast Chess - Personnalisée',
       Site: `/game/${id}`,
       Date: pgnDate(now),
       White: whiteName,
@@ -1319,7 +1319,7 @@ export class GameService {
     }
 
     this.logger.info(
-      `Partie personnalisee ${code} demarree: ${whiteName} contre ${blackName}`
+      `Partie personnalisée ${code} démarrée: ${whiteName} contre ${blackName}`
     );
 
     return {
@@ -1344,7 +1344,7 @@ export class GameService {
         },
         identity
       )) {
-        throw new ForbiddenError('Vous n avez pas acces a cette partie.');
+        throw new ForbiddenError('Vous n avez pas acces à cette partie.');
       }
       return {
         game: this.publicGame(session),
@@ -1355,7 +1355,7 @@ export class GameService {
     const row = this.games.findById(gameId);
     if (!row) throw new NotFoundError('Partie introuvable.');
     if (!this.canAccessRow(row, identity)) {
-      throw new ForbiddenError('Vous n avez pas acces a cette partie.');
+      throw new ForbiddenError('Vous n avez pas acces à cette partie.');
     }
 
     const sessionFromRow = this.buildSessionFromRow(row);
@@ -1412,7 +1412,7 @@ export class GameService {
         { timeoutMs: this.config.bots.maxThinkMs + 3000 }
       );
     } catch (error) {
-      this.logger.error(`Le bot ${session.bot.name} a echoue, coup de secours aleatoire`, error);
+      this.logger.error(`Le bot ${session.bot.name} a échoué, coup de secours aléatoire`, error);
     }
 
     session.botThinking = false;
@@ -1424,7 +1424,7 @@ export class GameService {
       try {
         move = session.chessGame.applyMove(result);
       } catch (error) {
-        this.logger.error('Le bot a produit un coup illegal, coup de secours aleatoire', error);
+        this.logger.error('Le bot a produit un coup illégal, coup de secours aléatoire', error);
       }
     }
 
@@ -1450,19 +1450,19 @@ export class GameService {
     const session = this.requireSession(gameId);
     if (!identity) throw new ForbiddenError();
     if (session.status !== 'active') {
-      throw new ConflictError('La partie n est pas active.');
+      throw new ConflictError("La partie n'est pas active.");
     }
     if (!session.playing) {
-      throw new ConflictError('La partie n a pas encore commence.');
+      throw new ConflictError("La partie n'a pas encore commence.");
     }
 
     const color = this.colorForIdentity(session, identity);
-    if (!color) throw new ForbiddenError('Vous ne participez pas a cette partie.');
+    if (!color) throw new ForbiddenError('Vous ne participez pas à cette partie.');
     if (session.players[color].kind === 'bot') {
       throw new ForbiddenError('Ce siege est controle par le bot.');
     }
     if (session.chessGame.turn() !== color) {
-      throw new ChessMoveError('Ce n est pas votre tour.', { code: 'not_your_turn' });
+      throw new ChessMoveError("Ce n'est pas votre tour.", { code: 'not_your_turn' });
     }
 
     const now = performance.now();
@@ -1563,7 +1563,7 @@ export class GameService {
           ? session.players.b.name
           : 'aucun vainqueur';
     this.logger.info(
-      `Partie ${session.id} terminee: ${result} (${reason}), ${winnerLabel}`
+      `Partie ${session.id} terminée: ${result} (${reason}), ${winnerLabel}`
     );
   }
 
@@ -1600,18 +1600,18 @@ export class GameService {
     }
 
     this.emitToGame(session.id, 'game:state', this.publicGame(session));
-    this.logger.alert(`Partie ${session.id} annulee (${reason})`);
+    this.logger.alert(`Partie ${session.id} annulée (${reason})`);
   }
 
   resign({ gameId, identity }) {
     const session = this.requireSession(gameId);
     if (!identity) throw new ForbiddenError();
     if (session.status !== 'active') {
-      throw new ConflictError('La partie n est pas active.');
+      throw new ConflictError("La partie n'est pas active.");
     }
 
     const color = this.colorForIdentity(session, identity);
-    if (!color) throw new ForbiddenError('Vous ne participez pas a cette partie.');
+    if (!color) throw new ForbiddenError('Vous ne participez pas à cette partie.');
 
     const winner = oppositeColor(color);
     const result = winner === 'w' ? '1-0' : '0-1';
@@ -1698,7 +1698,7 @@ export class GameService {
     }
 
     this.games.delete(gameId);
-    this.logger.info(`Partie sauvegardee supprimee: ${gameId}`);
+    this.logger.info(`Partie sauvegardée supprimée: ${gameId}`);
     return true;
   }
 
@@ -1756,7 +1756,7 @@ export class GameService {
         try {
           this.persist(session);
         } catch (error) {
-          this.logger.error(`Impossible de sauvegarder la partie ${session.id} a l arret`, error);
+          this.logger.error(`Impossible de sauvegarder la partie ${session.id} à l'arrêt`, error);
         }
         continue;
       }
@@ -1769,7 +1769,7 @@ export class GameService {
       try {
         this.persist(session, { endedAt: session.endedAt });
       } catch (error) {
-        this.logger.error(`Impossible d archiver la partie ${session.id} a l arret`, error);
+        this.logger.error(`Impossible d'archiver la partie ${session.id} à l'arrêt`, error);
       }
     }
 

@@ -6,7 +6,7 @@ export const BOT_DEFINITIONS = Object.freeze([
     level: 1,
     elo: 650,
     symbolType: 'p',
-    description: "Joue sans plan preetabli. Ideal pour decouvrir l'echiquier sans pression."
+    description: "Joue sans plan préétabli. Idéal pour découvrir l'échiquier sans pression."
   }),
   Object.freeze({
     id: 'pion-vif',
@@ -15,7 +15,7 @@ export const BOT_DEFINITIONS = Object.freeze([
     level: 2,
     elo: 950,
     symbolType: 'n',
-    description: "Aime les attaques directes, les captures et les rois exposes."
+    description: "Aime les attaques directes, les captures et les rois exposés."
   }),
   Object.freeze({
     id: 'garde-noire',
@@ -24,25 +24,25 @@ export const BOT_DEFINITIONS = Object.freeze([
     level: 2,
     elo: 1100,
     symbolType: 'r',
-    description: "Construit une forteresse, protege son roi et attend les erreurs."
+    description: "Construit une forteresse, protège son roi et attend les erreurs."
   }),
   Object.freeze({
     id: 'stratege',
-    name: 'Stratege',
+    name: 'Stratège',
     style: 'positional',
     level: 3,
     elo: 1350,
     symbolType: 'b',
-    description: "Occupe le centre, developpe ses pieces et cherche l'avantage durable."
+    description: "Occupe le centre, développe ses pièces et cherche l'avantage durable."
   }),
   Object.freeze({
     id: 'tempete',
-    name: 'Tempete',
+    name: 'Tempête',
     style: 'aggressive',
     level: 4,
     elo: 1650,
     symbolType: 'q',
-    description: "Calcule plus loin, frappe vite et punit les coups imprecs."
+    description: "Calcule plus loin, frappe vite et punit les coups imprécis."
   })
 ]);
 

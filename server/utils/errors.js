@@ -5,7 +5,7 @@ export class AppError extends Error {
     this.status = status;
     this.code = code;
     this.details = details;
-    this.expose = status < 500;
+    this.exposé = status < 500;
   }
 }
 
@@ -31,14 +31,14 @@ export class UnauthorizedError extends AppError {
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message = 'Acces refuse.') {
+  constructor(message = 'Accès refusé.') {
     super(message, { status: 403, code: 'forbidden' });
     this.name = 'ForbiddenError';
   }
 }
 
 export class ConflictError extends AppError {
-  constructor(message = 'Conflit avec l etat actuel.') {
+  constructor(message = "Conflit avec l'état actuel.") {
     super(message, { status: 409, code: 'conflict' });
     this.name = 'ConflictError';
   }

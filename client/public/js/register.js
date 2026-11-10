@@ -27,7 +27,7 @@ form.addEventListener('submit', async (event) => {
     return;
   }
 
-  setButtonBusy(submit, true, 'Creation...');
+  setButtonBusy(submit, true, 'Création...');
 
   try {
     await api('/api/auth/register', {

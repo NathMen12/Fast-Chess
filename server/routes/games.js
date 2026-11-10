@@ -14,7 +14,7 @@ const CUSTOM_COLORS = new Set(['w', 'b', 'random']);
 
 function readObjectBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw new AppError('Requete invalide.', { status: 400, code: 'invalid_body' });
+    throw new AppError('Requête invalide.', { status: 400, code: 'invalid_body' });
   }
   return body;
 }

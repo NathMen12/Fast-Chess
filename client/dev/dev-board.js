@@ -24,7 +24,7 @@ function findCheckSquare() {
 
 function statusText() {
   if (chess.isCheckmate()) {
-    return chess.turn() === 'w' ? 'Echec et mat. Les Noirs gagnent.' : 'Echec et mat. Les Blancs gagnent.';
+    return chess.turn() === 'w' ? 'Échec et mat. Les Noirs gagnent.' : 'Échec et mat. Les Blancs gagnent.';
   }
   if (chess.isStalemate()) return 'Pat. La partie est nulle.';
   if (chess.isInsufficientMaterial()) return 'Materiel insuffisant. La partie est nulle.';
@@ -32,9 +32,9 @@ function statusText() {
   if (chess.isDrawByFiftyMoves()) return 'Regle des cinquante coups. La partie est nulle.';
   if (chess.isDraw()) return 'Partie nulle.';
   if (chess.isCheck()) {
-    return chess.turn() === 'w' ? 'Echec. Aux Blancs de jouer.' : 'Echec. Aux Noirs de jouer.';
+    return chess.turn() === 'w' ? 'Échec. Aux Blancs de jouer.' : 'Échec. Aux Noirs de jouer.';
   }
-  if (chess.isGameOver()) return 'Partie terminee.';
+  if (chess.isGameOver()) return 'Partie terminée.';
   return chess.turn() === 'w' ? 'Aux Blancs de jouer.' : 'Aux Noirs de jouer.';
 }
 
@@ -60,13 +60,13 @@ const board = new Board(document.getElementById('board'), {
     try {
       move = chess.move({ from, to, ...(promotion ? { promotion } : {}) });
     } catch (error) {
-      statusElement.textContent = `Coup refuse: ${error.message}`;
+      statusElement.textContent = `Coup refusé : ${error.message}`;
       board.setBusy(false);
       return;
     }
 
     if (!move) {
-      statusElement.textContent = 'Coup refuse.';
+      statusElement.textContent = 'Coup refusé.';
       board.setBusy(false);
       return;
     }

@@ -28,6 +28,10 @@ const resultEyebrow = document.getElementById('result-eyebrow');
 const resultTitle = document.getElementById('result-title');
 const resultReason = document.getElementById('result-reason');
 const resultElo = document.getElementById('result-elo');
+const introElement = document.getElementById('game-intro');
+const introMode = document.getElementById('intro-mode');
+const introTitle = document.getElementById('intro-title');
+const introMeta = document.getElementById('intro-meta');
 
 const MODE_LABELS = {
   bot: 'Entraînement',
@@ -428,6 +432,74 @@ function renderMoves() {
   moveListElement.scrollTop = moveListElement.scrollHeight;
 }
 
+function showIntro() {
+  return new Promise((resolve) => {
+    const white = game.players.w;
+    const black = game.players.b;
+    introMode.textContent = MODE_LABELS[game.mode] ?? 'Partie';
+    introTitle.textContent = `${white?.name ?? 'Joueur'} vs ${black?.name ?? 'Joueur'}`;
+    introMeta.textContent = `Blancs : ${
+      white.elo === null || white.elo === undefined ? 'sans classement' : `${white.elo} ELO`
+    }  |  Noirs : ${
+      black.elo === null || black.elo === undefined ? 'sans classement' : `${black.elo} ELO`
+    }`;
+
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = reduced ? 800 : 2200;
+    let finished = false;
+    let timer = null;
+
+    const cleanup = () => {
+      if (timer) clearTimeout(timer);
+      introElement.removeEventListener('click', skip);
+      document.removeEventListener('keydown', skip);
+    };
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      introElement.classList.remove('is-visible');
+      setTimeout(() => {
+        introElement.hidden = true;
+        resolve();
+      }, reduced ? 0 : 260);
+    };
+
+    function skip() {
+      finish();
+    }
+
+    introElement.hidden = false;
+    requestAnimationFrame(() => introElement.classList.add('is-visible'));
+    introElement.addEventListener('click', skip);
+    document.addEventListener('keydown', skip);
+    timer = setTimeout(finish, duration);
+  });
+}
+
+async function maybeShowIntro() {
+  const key = `fc-intro:${gameId}`;
+  let alreadySeen = false;
+  try {
+    alreadySeen = sessionStorage.getItem(key) === '1';
+    if (!alreadySeen) sessionStorage.setItem(key, '1');
+  } catch {
+    // Le stockage de session peut-être indisponible.
+  }
+
+  const shouldShow =
+    !alreadySeen &&
+    game.history.length === 0 &&
+    game.status === 'active';
+
+  if (shouldShow) {
+    await showIntro();
+  }
+}
+
 function showResult() {
   if (!game || (game.status !== 'finished' && game.status !== 'aborted')) return;
   if (resultShown) return;
@@ -538,7 +610,7 @@ function initBoard() {
     onMove: ({ from, to, promotion }) => {
       if (!socket || !socket.connected) {
         board.setBusy(false);
-        showToast('Connexion interrompue. Le coup n a pas ete envoye.', 'error');
+        showToast("Connexion interrompue. Le coup n'a pas été envoyé.", 'error');
         refreshBoardState();
         return;
       }
@@ -679,6 +751,7 @@ async function boot() {
     initBoard();
     attachCursorSending();
     applyGameState(data.game, { animate: false });
+    await maybeShowIntro();
     connectSocket();
   } catch (error) {
     if (error.status === 401) {

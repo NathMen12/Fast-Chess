@@ -27,7 +27,7 @@ function assertOrientation(orientation) {
 
 function assertCoordinate(value, name) {
   if (!Number.isInteger(value) || value < 0 || value > 7) {
-    throw new Error(`${name} doit etre un entier entre 0 et 7.`);
+    throw new Error(`${name} doit être un entier entre 0 et 7.`);
   }
 }
 

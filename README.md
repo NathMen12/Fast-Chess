@@ -1,99 +1,59 @@
 # Fast Chess
 
-Plateforme d'echecs en ligne en temps reel. Le serveur arbitre chaque coup, gere les pendules,
-le matchmaking et le classement ELO.
+Plateforme d'échecs en ligne en temps réel. Le serveur arbitre chaque coup, gère les pendules,
+le matchmaking, le classement ELO, les comptes, les amis et les invitations.
 
-## Etat du projet
+## Sommaire
 
-Le projet est construit par etapes. Le socle technique, l'echiquier, les comptes, le mode
-Entrainement, le mode Personnalisee, le mode Classe, les amis et les invitations sont en
-place : configuration, journalisation, serveur Express, securite, moteur chess.js, plateau
-anime, inscription, connexion, profil, base SQLite, bots minimax, sauvegarde, salles
-personnalisees, curseur fantome, matchmaking, pendules autoritaires, ELO, presence en ligne,
-demandes d'amis, invitations temps reel et reprise des parties.
+- [Fonctionnalités](#fonctionnalités)
+- [Stack technique](#stack-technique)
+- [Prérequis](#prérequis)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Lancement](#lancement)
+- [Modes de jeu](#modes-de-jeu)
+- [Déroulement d'une partie](#déroulement-dune-partie)
+- [Classement ELO](#classement-elo)
+- [Bots](#bots)
+- [Amis et invitations](#amis-et-invitations)
+- [Journalisation](#journalisation)
+- [Tests et audit](#tests-et-audit)
+- [Organisation du projet](#organisation-du-projet)
+- [API et événements temps réel](#api-et-événements-temps-réel)
+- [Données, limites et décisions](#données-limites-et-décisions)
 
-## Mode Entrainement
+## Fonctionnalités
 
-- Cinq bots avec styles et niveaux differents : debutant, agressif, defensif, positionnel.
-- Le moteur utilise une recherche minimax avec elagage alpha-beta, evalue le materiel,
-  le centre, le developpement, la structure de pions et la securite du roi.
-- Les calculs tournent dans des workers Node pour ne jamais bloquer le serveur.
-- Les parties de bot sont sans pendule et ne modifient jamais le classement ELO.
-- Chaque coup est sauvegarde automatiquement. La page `/training` liste les parties en
-  pause et permet de les reprendre, les renommer ou les supprimer.
-- Une deconnexion met la partie en pause; une reconnexion reprend la position exacte.
-- Une file d'attente humaine est egalement disponible : premier arrive, premier apparie,
-  sans pendule et sans ELO.
-- Les niveaux de reflexion sont configures par `BOT_WORKERS`, `BOT_MOVE_DELAY_MS` et
-  `BOT_MAX_THINK_MS`.
+- Page d'accueil avec trois modes : Entraînement, Classé et Personnalisée.
+- Comptes : inscription, connexion, déconnexion, profil, historique des parties.
+- Mode Entraînement : cinq bots aux styles et niveaux variés, parties sauvegardées et reprises,
+  file d'attente entre humains sans pendule et sans ELO.
+- Mode Classé : matchmaking par ELO proche avec tolérance progressive, pendule autoritaire,
+  mise à jour du classement et historique des variations.
+- Mode Personnalisée : salles avec code et lien d'invitation, réglages de cadence et de couleur,
+  chargement d'une partie sauvegardée, aucun ELO, curseur adverse en temps réel.
+- Amis : recherche, demandes, acceptation, refus, suppression, statut en ligne et invitations
+  temps réel vers une partie personnalisée ou d'entraînement.
+- Reconnexion, délai de forfait, abandon confirmé, animation d'introduction et animations
+  fluides de l'échiquier.
+- Aucun emoji dans l'interface, le code, les journaux ou la documentation. Les seules images
+  de jeu sont les douze pièces fournies dans `assets/`.
 
-## Mode Classe
+## Stack technique
 
-- File d'attente reservee aux comptes, avec appariement par ELO proche.
-- La tolerance commence a 100 points et s'elargit de 50 points toutes les 5 secondes,
-  jusqu'a 600 points.
-- Cadence par defaut : 10 minutes par joueur, configurable par `RANKED_MINUTES` et
-  `RANKED_INCREMENT_SECONDS`.
-- La pendule est autoritaire cote serveur. Elle demarre lorsque les deux joueurs sont
-  connectes et s'arrete a la fin de la partie. Le client affiche les deux pendules et se
-  resynchronise chaque seconde.
-- Classement initial : 1200. Formule ELO standard, facteur K configurable (`ELO_K`, 32 par
-  defaut), variation arrondie et conservee dans l'historique.
-- Temps ecoule, abandon, echec et mat, nulle et deconnexion prolongee terminent la partie.
-  Les deux joueurs deconnectes annulent la partie sans variation ELO.
-- Les parties classees et d'entrainement humain demarrent dans une phase d'attente tant que
-  les deux joueurs ne sont pas connectes; un delai de 30 secondes annule le demarrage.
+- Node.js (ESM) et Express 5.
+- Socket.IO 4 pour le temps réel.
+- chess.js pour les règles, la validation des coups et la sérialisation PGN/FEN.
+- SQLite via better-sqlite3 pour les comptes, l'historique et les sauvegardes.
+- bcryptjs pour les mots de passe et jsonwebtoken pour les sessions JWT en cookies.
+- Moteur de bots minimax avec élagage alpha-bêta exécuté dans des workers Node.
+- Frontend HTML, CSS et JavaScript sans framework et sans CDN.
+- Helmet pour les en-têtes de sécurité, cookies HttpOnly SameSite Lax, limitation de débit.
 
-## Mode Personnalisee
+## Prérequis
 
-- Creation sans compte : une identite invite signee est creee automatiquement.
-- Chaque salle possede un code de six caracteres et un lien d'invitation.
-- Le createur choisit la couleur, la cadence et peut charger une de ses parties
-  sauvegardees contre un bot non terminee. La couleur du createur suit alors la partie
-  chargee.
-- Les reglages sont modifiables tant que l'adversaire n'a pas rejoint; ils sont verrouilles
-  ensuite. La partie demarre automatiquement au deuxieme joueur.
-- Aucun ELO n'est modifie.
-- Les salles en attente vivent en memoire et expirent apres 30 minutes. Un redemarrage du
-  serveur les supprime; les parties actives sont archivees comme interrompues.
-- Chaque joueur voit le curseur fantome de l'adversaire, normalise par rapport a
-  l'echiquier, limite a environ 30 Hz et interpole cote client avec `requestAnimationFrame`.
-- Une deconnexion laisse 30 secondes de reconnexion. Au-dela, forfait automatique. Si les
-  deux joueurs sont deconnectes, la partie est annulee sans ELO.
-
-## Amis et invitations
-
-- Recherche d'un joueur par prefixe de pseudo, demande d'ami, acceptation, refus et
-  suppression. Une demande croisee est acceptee automatiquement.
-- Liste d'amis avec etat en ligne ou hors ligne en temps reel. La presence est diffusee
-  aux amis a chaque connexion ou deconnexion complete.
-- Les notifications de demande, d'acceptation, de refus et de suppression arrivent en
-  temps reel sur toutes les pages d'un compte connecte.
-- Invitation en temps reel vers une partie personnalisee (cadence 10+0, couleur aleatoire)
-  ou une partie d'entrainement. L'invitation n'est possible qu'entre amis et si les deux
-  joueurs sont en ligne et sans partie humaine active.
-- Une invitation expire apres 60 secondes. Une invitation personnalisee cree une salle
-  privee; la salle est annulee si l'invitation est refusee ou expire.
-- Les invitations sont conservees en memoire; un redemarrage du serveur les supprime.
-- La boite de dialogue d'invitation est globale : elle peut apparaitre sur n'importe
-  quelle page du site, y compris pendant une partie.
-
-## Comptes
-
-- Pseudo : 3 a 20 caracteres, lettres non accentuees, chiffres, tiret ou underscore.
-- Mot de passe : 8 caracteres minimum, 72 octets maximum, hache avec bcrypt.
-- Classement initial : 1200 points ELO.
-- Session : JWT signe, stocke dans un cookie HttpOnly, SameSite Lax, 30 jours.
-- Deconnexion : le cookie est supprime. Le jeton JWT etant sans etat, il reste valide
-  jusqu'a son expiration si son porteur en conserve une copie; il ne doit jamais etre expose
-  au JavaScript de la page.
-- Les parties personnalisees creent une identite invite separee, sans mot de passe.
-  Tout invité est affiche `Anonymous Player`.
-
-## Prerequis
-
-- Node.js 22 ou superieur
-- npm 10 ou superieur
+- Node.js 22 ou supérieur.
+- npm 10 ou supérieur.
 
 ## Installation
 
@@ -103,23 +63,27 @@ npm install
 
 ## Configuration
 
-Copier le fichier d'exemple puis renseigner un secret local :
+Copier le fichier d'exemple puis générer un secret local :
 
 ```text
 copy .env.example .env
 node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Coller la valeur produite dans `JWT_SECRET`. Le fichier `.env` n'est jamais versionne.
+Coller la valeur produite dans `JWT_SECRET`. Le fichier `.env` n'est jamais versionné.
 
-Principales variables :
+Variables principales :
 
-- `PORT` : port HTTP du serveur
-- `JWT_SECRET` : secret de signature des sessions, 32 caracteres minimum
-- `DB_PATH` : emplacement de la base SQLite
-- `ELO_INITIAL` et `ELO_K` : reglages du classement
-- `RANKED_MINUTES` et `RANKED_INCREMENT_SECONDS` : cadence classique par defaut
-- `DISCONNECT_GRACE_SECONDS` : delai de reconnexion avant forfait
+- `NODE_ENV`, `HOST`, `PORT` : environnement et écoute HTTP.
+- `JWT_SECRET` : obligatoire, 32 caractères minimum.
+- `DB_PATH` : emplacement de la base SQLite.
+- `SESSION_DAYS`, `BCRYPT_ROUNDS` : durée de session et coût du hachage.
+- `ELO_INITIAL`, `ELO_K` : classement de départ et facteur K.
+- `RANKED_MINUTES`, `RANKED_INCREMENT_SECONDS` : cadence classée.
+- `DISCONNECT_GRACE_SECONDS` : délai de reconnexion avant forfait.
+- `QUEUE_BASE_RANGE`, `QUEUE_RANGE_STEP`, `QUEUE_RANGE_INTERVAL_SECONDS`,
+  `QUEUE_MAX_RANGE` : élargissement de la tolérance de matchmaking.
+- `BOT_WORKERS`, `BOT_MOVE_DELAY_MS`, `BOT_MAX_THINK_MS` : réglages des bots.
 
 ## Lancement
 
@@ -127,14 +91,97 @@ Principales variables :
 npm start
 ```
 
-En developpement, avec redemarrage automatique :
+En développement, avec redémarrage automatique :
 
 ```text
 npm run dev
 ```
 
-Le serveur expose une page d'accueil sur `http://127.0.0.1:3000` et un point de controle
-`GET /health`.
+Le serveur expose l'application sur `http://127.0.0.1:3000` et un point de contrôle
+`GET /health`. Le banc de test de l'échiquier est disponible sur `/dev/board` uniquement
+en développement.
+
+## Modes de jeu
+
+### Entraînement
+
+Accessible uniquement aux comptes connectés. L'utilisateur choisit une couleur puis affronte
+un bot ou cherche un adversaire humain. Les parties de bot sont sans pendule, sans ELO, et
+sauvegardées automatiquement à chaque coup. La page `/training` liste les parties en pause
+et permet de les reprendre, les renommer ou les supprimer. Une déconnexion met la partie en
+pause; une reconnexion reprend la position exacte.
+
+### Classé
+
+Réservé aux comptes connectés. La file d'attente apparie des joueurs d'ELO proche. La
+tolérance commence à 100 points et s'élargit de 50 points toutes les 5 secondes jusqu'à
+600 points. La cadence par défaut est de 10 minutes par joueur. La pendule démarre lorsque
+les deux joueurs sont connectés et s'arrête à la fin de la partie. Une partie qui ne démarre
+pas dans les 30 secondes est annulée sans ELO.
+
+### Personnalisée
+
+Accessible sans compte. Le créateur obtient un code de six caractères et un lien
+d'invitation. Il choisit la couleur, la cadence et peut charger une partie de bot non
+terminée; sa couleur suit alors celle de la partie chargée. Les réglages sont modifiables
+tant que l'adversaire n'a pas rejoint. Un invité est affiché `Anonymous Player`. Aucun ELO
+n'est modifié.
+
+## Déroulement d'une partie
+
+- Animation d'introduction `{joueur} vs {joueur}` au premier affichage de la partie, non
+  rejouée après une reconnexion.
+- Adversaire affiché en haut à gauche avec pseudo, ELO et état de connexion.
+- Animations fluides de déplacement, capture, roque, promotion, échec et fin de partie.
+- Curseur fantôme de l'adversaire : coordonnées normalisées, envoi limité à environ 30 Hz,
+  interpolation côté client avec `requestAnimationFrame`, demi-transparent avec nom.
+- Pendules serveur synchronisées chaque seconde, avec alerte visuelle sous 20 secondes.
+- Abandon avec confirmation. Une déconnexion laisse 30 secondes de reconnexion; au-delà,
+  forfait automatique. Si les deux joueurs sont déconnectés, la partie est annulée.
+
+## Classement ELO
+
+- Classement initial : 1200.
+- Formule standard avec facteur K configurable (32 par défaut) et variation arrondie.
+- ELO appliqué uniquement en mode Classé, jamais en bot, entraînement ou personnalisée.
+- Mise à jour transactionnelle des deux comptes et enregistrement des ELO avant et des
+  variations dans l'historique.
+- Fin de partie par échec et mat, pat, nulle, abandon, temps écoulé ou déconnexion prolongée.
+
+## Bots
+
+- `Apprenti` : style aléatoire, découverte de l'échiquier.
+- `Pion Vif` : style agressif et direct.
+- `Garde Noire` : style défensif, forteresse et sécurité du roi.
+- `Stratège` : style positionnel, centre, développement et structure de pions.
+- `Tempête` : style agressif renforcé, recherche plus profonde.
+- Le moteur évalue le matériel, le centre, le développement, la structure de pions et la
+  sécurité du roi. Les niveaux élèvent la profondeur et réduisent l'aléa. Les calculs
+  tournent dans des workers pour ne jamais bloquer le serveur.
+
+## Amis et invitations
+
+- Recherche par préfixe de pseudo, demande, acceptation, refus, suppression. Une demande
+  croisée est acceptée automatiquement.
+- Présence en ligne ou hors ligne diffusée en temps réel à chaque connexion ou déconnexion
+  complète d'un compte.
+- Notifications temps réel des demandes, acceptations, refus et suppressions.
+- Invitation vers une partie personnalisée (salle privée 10+0, couleur aléatoire) ou une
+  partie d'entraînement (sans pendule). Les invitations sont réservées aux amis en ligne,
+  expirent après 60 secondes et sont conservées en mémoire.
+- La boîte de dialogue d'invitation est globale et peut apparaître sur n'importe quelle page.
+
+## Journalisation
+
+Un module unique `server/utils/logger.js` gère quatre niveaux colorés au format
+`[NIVEAU] horodatage message` :
+
+- `[INFO]` en cyan pour les événements normaux.
+- `[ALERT]` en jaune pour les situations anormales non bloquantes.
+- `[ERROR]` en rouge pour les erreurs récupérables.
+- `[FATAL-ERROR]` en rouge vif pour les erreurs critiques qui arrêtent le serveur.
+
+Aucune écriture console directe n'est utilisée dans le projet.
 
 ## Tests et audit
 
@@ -143,28 +190,56 @@ npm test
 npm run audit
 ```
 
-La commande d'audit verifie qu'aucun emoji, aucune ecriture console directe et aucune
-piece manquante ne sont presents dans le projet.
+L'audit vérifie l'absence d'emoji, l'absence d'écriture console directe et la présence des
+douze fichiers de pièces. Les tests couvrent le logger, la configuration, la base de données,
+les règles d'échecs, la géométrie du plateau, l'authentification, les bots, le service de
+partie, le temps réel, le matchmaking, les pendules, l'ELO, les amis, la présence et les
+invitations.
 
-En developpement, un banc de test local est disponible sur `/dev/board`. Il permet de
-verifier le rendu de l'echiquier, les deplacements, les captures, l'echec et la promotion
-sans passer par une partie serveur. Cette route n'existe pas en production.
-
-## Stack
-
-- Backend : Node.js, Express 5, Socket.IO
-- Logique d'echecs : chess.js
-- Base de donnees : SQLite via better-sqlite3
-- Authentification : JWT en cookie, mots de passe bcrypt
-- Frontend : HTML, CSS et JavaScript sans framework
-
-## Organisation
+## Organisation du projet
 
 ```text
-assets/            pieces PNG fournies
-client/public/     pages, styles et scripts du client
-server/            serveur Express, Socket.IO, jeu, bots, routes
-tests/             tests unitaires et d'integration
-scripts/           audit et scripts de verification
-data/              base SQLite locale
+assets/                 pièces PNG fournies
+client/public/          pages, styles et scripts du client
+client/dev/             banc de test local
+server/                 serveur Express, Socket.IO, jeu, bots, routes
+server/db/              base SQLite et migrations
+server/game/            moteur, service de partie, pendules, ELO, matchmaking, invitations
+server/bots/            définitions, moteur, workers et pool
+server/realtime/        authentification socket, présence et événements
+server/routes/          API HTTP
+tests/                  tests unitaires et d'intégration
+scripts/                audit et scripts de vérification
+data/                   base SQLite locale
 ```
+
+## API et événements temps réel
+
+L'API HTTP couvre l'authentification, le profil, les bots, les parties, les sauvegardes,
+les salles personnalisées, les amis et les invitations. Les échanges de partie passent par
+Socket.IO :
+
+- `game:join`, `game:move`, `game:resign`, `game:cursor` du client vers le serveur.
+- `game:state`, `game:joined`, `game:clock`, `game:cursor`, `game:error` du serveur.
+- `queue:join`, `queue:leave` et `queue:matched`, `queue:status`, `queue:error` pour les files.
+- `friend:request`, `friend:accepted`, `friend:refused`, `friend:removed`, `friend:presence`
+  pour les amis.
+- `invite:received`, `invite:resolved`, `invite:expired` pour les invitations.
+
+Toute validation de coup, de tour, de pendule, de siège et de résultat se fait côté serveur.
+
+## Données, limites et décisions
+
+- SQLite en WAL avec migrations séquentielles et clés étrangères.
+- Les parties actives vivent en mémoire; un redémarrage archive les parties humaines comme
+  interrompues et met les parties de bot en pause, reprises depuis la base.
+- Les salles personnalisées en attente et les invitations vivent en mémoire; elles expirent
+  ou disparaissent au redémarrage.
+- Les parties de bot non terminées servent de sauvegardes. Une seule partie humaine active
+  est autorisée par compte.
+- La déconnexion supprime le cookie de session. Le jeton JWT étant sans état, il reste valide
+  jusqu'à son expiration si son porteur en conserve une copie; il n'est jamais exposé au
+  JavaScript de la page.
+- Interface en français, thème clair ivoire et sauge, aucune police distante, aucun CDN.
+- Les animations respectent `prefers-reduced-motion`; les éléments masqués utilisent
+  l'attribut `hidden`.

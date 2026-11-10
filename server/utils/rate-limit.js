@@ -2,7 +2,7 @@ export function createRateLimiter({
   windowMs,
   max,
   key = (req) => req.ip,
-  message = 'Trop de tentatives. Reessayez plus tard.',
+  message = 'Trop de tentatives. Réessayez plus tard.',
   now = () => Date.now(),
   logger
 }) {

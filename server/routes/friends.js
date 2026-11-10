@@ -7,7 +7,7 @@ const SEARCH_PATTERN = /^[A-Za-z0-9_-]{2,20}$/;
 
 function readObjectBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw new AppError('Requete invalide.', { status: 400, code: 'invalid_body' });
+    throw new AppError('Requête invalide.', { status: 400, code: 'invalid_body' });
   }
   return body;
 }
@@ -23,7 +23,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
   const requestLimiter = createRateLimiter({
     windowMs: 10 * 60 * 1000,
     max: 40,
-    message: 'Trop de demandes. Reessayez plus tard.',
+    message: 'Trop de demandes. Réessayez plus tard.',
     logger
   });
 
@@ -89,7 +89,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     const target = users.findByUsername(username);
     if (!target) throw new NotFoundError('Joueur introuvable.');
     if (target.id === req.user.id) {
-      throw new ConflictError('Vous ne pouvez pas vous ajouter vous-meme.');
+      throw new ConflictError('Vous ne pouvez pas vous ajouter vous-même.');
     }
 
     const result = friends.sendRequest(req.user.id, target.id);
@@ -97,7 +97,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     const targetPublic = publicPlayer(target);
 
     if (result.status === 'friends') {
-      throw new ConflictError('Vous etes deja amis.');
+      throw new ConflictError('Vous etes déjà amis.');
     }
 
     if (result.status === 'pending_out') {
@@ -107,7 +107,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
           from: requester,
           createdAt: new Date().toISOString()
         });
-        logger.info(`Demande d ami envoyee: ${req.user.username} -> ${target.username}`);
+        logger.info(`Demande d'ami envoyée: ${req.user.username} -> ${target.username}`);
       }
       res.status(201).json({ status: 'pending', requestId: result.requestId });
       return;
@@ -116,7 +116,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     if (result.status === 'accepted') {
       notifications.toUser(target.id, 'friend:accepted', { friend: requester });
       notifications.toUser(req.user.id, 'friend:accepted', { friend: targetPublic });
-      logger.info(`Demande croisee acceptee: ${req.user.username} et ${target.username}`);
+      logger.info(`Demande croisee acceptée: ${req.user.username} et ${target.username}`);
       res.json({ status: 'accepted', friend: targetPublic });
       return;
     }
@@ -135,7 +135,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     notifications.toUser(requester.id, 'friend:accepted', {
       friend: publicPlayer(req.user)
     });
-    logger.info(`Demande d ami acceptee par ${req.user.username}`);
+    logger.info(`Demande d'ami acceptée par ${req.user.username}`);
     res.json({ friend: publicPlayer(requester) });
   });
 
@@ -147,7 +147,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     notifications.toUser(request.from_user_id, 'friend:refused', {
       user: publicPlayer(req.user)
     });
-    logger.info(`Demande d ami refusee par ${req.user.username}`);
+    logger.info(`Demande d'ami refusée par ${req.user.username}`);
     res.status(204).end();
   });
 

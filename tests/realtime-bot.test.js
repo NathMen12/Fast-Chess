@@ -143,7 +143,7 @@ test('refuse un coup illegal et expose une erreur de partie', async (t) => {
   assert.equal(result.code, 'illegal_move');
   const error = await errorPromise;
   assert.equal(error.code, 'illegal_move');
-  assert.match(error.message, /illegal/i);
+  assert.match(error.message, /illégal/i);
 });
 
 test('abandonne une partie via le socket', async (t) => {

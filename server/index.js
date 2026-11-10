@@ -20,7 +20,7 @@ let db;
 try {
   db = openDatabase({ config, logger });
 } catch (error) {
-  logger.fatal('Impossible d ouvrir la base de donnees', error);
+  logger.fatal("Impossible d'ouvrir la base de données", error);
 }
 
 const services = createServices({ config, db, logger });
@@ -53,8 +53,8 @@ server.on('error', (error) => {
 
 server.listen(config.port, config.host, () => {
   const displayHost = config.host === '0.0.0.0' ? 'localhost' : config.host;
-  logger.info(`Fast Chess demarre sur http://${displayHost}:${config.port} (${config.nodeEnv})`);
-  logger.info(`Base de donnees: ${config.dbPath}`);
+  logger.info(`Fast Chess démarre sur http://${displayHost}:${config.port} (${config.nodeEnv})`);
+  logger.info(`Base de données: ${config.dbPath}`);
 });
 
 let shuttingDown = false;
@@ -63,7 +63,7 @@ function closeDatabase() {
   try {
     db.close();
   } catch (error) {
-    logger.error('Erreur lors de la fermeture de la base de donnees', error);
+    logger.error('Erreur lors de la fermeture de la base de données', error);
     process.exitCode = 1;
   }
 }
@@ -72,10 +72,10 @@ async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
 
-  logger.info(`Arret demande (${signal})`);
+  logger.info(`Arrêt demande (${signal})`);
 
   const forceExit = setTimeout(() => {
-    logger.error('Arret force apres expiration du delai');
+    logger.error('Arrêt force après expiration du délai');
     process.exit(1);
   }, 8000);
   forceExit.unref();
@@ -92,9 +92,9 @@ async function shutdown(signal) {
     await services.shutdown();
     closeDatabase();
     clearTimeout(forceExit);
-    logger.info('Serveur arrete proprement');
+    logger.info('Serveur arrêté proprement');
   } catch (error) {
-    logger.error('Erreur pendant l arret du serveur', error);
+    logger.error("Erreur pendant l'arrêt du serveur", error);
     process.exitCode = 1;
   }
 }

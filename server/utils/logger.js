@@ -54,7 +54,7 @@ export function createLogger(options = {}) {
     try {
       target.write(`${line}\n`);
     } catch {
-      // La sortie peut etre fermee pendant l'arret du processus.
+      // La sortie peut-être fermee pendant l'arrêt du processus.
     }
 
     if (level === 'fatal' && exitOnFatal) {
