@@ -2,6 +2,7 @@ import { createUsersRepository } from './db/users.js';
 import { createGamesRepository } from './db/games.js';
 import { createBotPool } from './bots/pool.js';
 import { GameService } from './game/game-service.js';
+import { Matchmaking } from './game/matchmaking.js';
 
 export function createServices({ config, db, logger }) {
   const users = createUsersRepository(db);
@@ -14,6 +15,12 @@ export function createServices({ config, db, logger }) {
     games,
     botPool
   });
+  const matchmaking = new Matchmaking({
+    config,
+    logger,
+    users,
+    gameService
+  });
 
   gameService.initialize();
 
@@ -22,7 +29,9 @@ export function createServices({ config, db, logger }) {
     games,
     botPool,
     gameService,
+    matchmaking,
     async shutdown() {
+      matchmaking.close();
       await gameService.shutdown();
       await botPool.close();
     }

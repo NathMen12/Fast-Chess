@@ -18,6 +18,7 @@ const titleElement = document.getElementById('game-title');
 const subtitleElement = document.getElementById('game-subtitle');
 const statusElement = document.getElementById('game-status');
 const clockElement = document.getElementById('clock-value');
+const clockLabel = document.getElementById('clock-label');
 const resignButton = document.getElementById('resign-button');
 const moveListElement = document.getElementById('move-list');
 const botInfoSection = document.getElementById('bot-info');
@@ -26,6 +27,7 @@ const resultOverlay = document.getElementById('result-overlay');
 const resultEyebrow = document.getElementById('result-eyebrow');
 const resultTitle = document.getElementById('result-title');
 const resultReason = document.getElementById('result-reason');
+const resultElo = document.getElementById('result-elo');
 
 const MODE_LABELS = {
   bot: 'Entraînement',
@@ -51,6 +53,7 @@ const REASON_LABELS = {
   fifty_moves: 'Règle des cinquante coups.',
   disconnect: 'Déconnexion prolongée.',
   both_disconnected: 'Les deux joueurs se sont déconnectés.',
+  start_timeout: "Les joueurs ne se sont pas connectés à temps.",
   server_restart: 'Partie interrompue par un redémarrage du serveur.'
 };
 
@@ -62,6 +65,7 @@ let socket = null;
 let connected = false;
 let resultShown = false;
 let currentOrientation = 'w';
+let clockSyncAt = 0;
 let cursorAnimation = null;
 let cursorState = {
   x: 0,
@@ -109,7 +113,7 @@ function playerStateLabel(seat, isSelf) {
   return seat.connected ? 'En ligne' : 'Hors ligne';
 }
 
-function renderPlayerStrip(container, seat, isSelf) {
+function renderPlayerStrip(container, seat, isSelf, color) {
   container.replaceChildren();
 
   const identity = element('div', 'player-strip__identity');
@@ -134,6 +138,7 @@ function renderPlayerStrip(container, seat, isSelf) {
     )
   );
 
+  const right = element('div', 'player-strip__right');
   const state = element('div', 'player-state');
   if (!isSelf) {
     const dot = element('span', 'connection-dot');
@@ -141,17 +146,78 @@ function renderPlayerStrip(container, seat, isSelf) {
     state.append(dot);
   }
   state.append(element('span', '', playerStateLabel(seat, isSelf)));
+  right.append(state);
+
+  const clock = element('span', 'player-clock');
+  clock.dataset.clockColor = color;
+  clock.hidden = !game.clocks;
+  right.append(clock);
 
   identity.append(avatar, text);
-  container.append(identity, state);
+  container.append(identity, right);
+}
+
+function formatClock(ms) {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+function clockMsKey(color) {
+  return color === 'w' ? 'whiteMs' : 'blackMs';
+}
+
+function displayedClocks() {
+  if (!game?.clocks) return null;
+  if (!game.clocks.active || !game.playing) return game.clocks;
+
+  const elapsed = Math.max(0, performance.now() - clockSyncAt);
+  const key = clockMsKey(game.clocks.turn);
+  return {
+    ...game.clocks,
+    [key]: Math.max(0, game.clocks[key] - elapsed)
+  };
+}
+
+function updateClockDisplay() {
+  if (!game) return;
+  const clocks = displayedClocks();
+
+  if (!clocks) {
+    clockLabel.textContent = 'Pendule';
+    clockElement.textContent = 'Sans pendule';
+    clockElement.classList.remove('is-low');
+    for (const node of document.querySelectorAll('.player-clock')) node.hidden = true;
+    return;
+  }
+
+  const currentMs = clocks[clockMsKey(game.turn)];
+  clockLabel.textContent =
+    game.status === 'active' ? `Pendule · ${game.turn === 'w' ? 'Blancs' : 'Noirs'}` : 'Pendule';
+  clockElement.textContent = formatClock(currentMs);
+  clockElement.classList.toggle('is-low', currentMs <= 20000);
+
+  for (const node of document.querySelectorAll('.player-clock')) {
+    const color = node.dataset.clockColor;
+    const value = clocks[clockMsKey(color)];
+    node.hidden = false;
+    node.textContent = formatClock(value);
+    node.classList.toggle('is-low', value <= 20000);
+    node.classList.toggle(
+      'is-active',
+      Boolean(game.playing) && game.status === 'active' && game.turn === color
+    );
+  }
 }
 
 function renderPlayers() {
   const opponentColor = viewer.color === 'b' ? 'w' : 'b';
   const selfColor = viewer.color === 'b' ? 'b' : 'w';
   const opponent = game.players[opponentColor];
-  renderPlayerStrip(opponentStrip, opponent, false);
-  renderPlayerStrip(selfStrip, game.players[selfColor], true);
+  renderPlayerStrip(opponentStrip, opponent, false, opponentColor);
+  renderPlayerStrip(selfStrip, game.players[selfColor], true, selfColor);
+  updateClockDisplay();
 
   if (game.status !== 'active' || !opponent?.connected) {
     hideOpponentCursor();
@@ -277,8 +343,6 @@ function renderMeta() {
   const opponentColor = viewer.color === 'b' ? 'w' : 'b';
   const opponentName = game.players[opponentColor]?.name ?? 'Adversaire';
   document.title = `${opponentName} - Fast Chess`;
-
-  clockElement.textContent = game.clocks ? '--:--' : 'Sans pendule';
 }
 
 function resultHeadline(gameState) {
@@ -309,6 +373,16 @@ function renderStatus() {
 
   if (game.status === 'paused' || game.status === 'waiting' || game.status === 'starting') {
     statusElement.textContent = 'Partie en pause. Reconnectez-vous pour reprendre.';
+    return;
+  }
+
+  if (game.status === 'active' && !game.playing) {
+    const missing = [];
+    if (!game.players.w.connected) missing.push('les Blancs');
+    if (!game.players.b.connected) missing.push('les Noirs');
+    statusElement.textContent = missing.length
+      ? `En attente de ${missing.join(' et ')}. La partie démarrera dès que les deux joueurs seront connectés.`
+      : 'Démarrage de la partie...';
     return;
   }
 
@@ -363,13 +437,31 @@ function showResult() {
   resultEyebrow.textContent = resultEyebrowText(game);
   resultTitle.textContent = resultHeadline(game);
   resultReason.textContent = reasonLabel(game);
+
+  if (game.elo?.applied && viewer.color) {
+    const prefix = viewer.color === 'w' ? 'white' : 'black';
+    const delta = game.elo[`${prefix}Delta`];
+    const before = game.elo[`${prefix}Before`];
+    const after = game.elo[`${prefix}After`];
+    resultElo.textContent = `Classement : ${delta >= 0 ? '+' : ''}${delta} ELO (${before} à ${after})`;
+    resultElo.classList.toggle('is-positive', delta > 0);
+    resultElo.classList.toggle('is-negative', delta < 0);
+    resultElo.hidden = false;
+  } else {
+    resultElo.hidden = true;
+  }
+
   resultOverlay.hidden = false;
   resultOverlay.setAttribute('aria-label', `${resultHeadline(game)}. ${reasonLabel(game)}`);
 }
 
 function refreshBoardState() {
   if (!board || !game) return;
-  const myTurn = game.status === 'active' && viewer.color && game.turn === viewer.color;
+  const myTurn =
+    game.status === 'active' &&
+    game.playing &&
+    viewer.color &&
+    game.turn === viewer.color;
   board.setInteractive(Boolean(connected && myTurn && !resultShown));
   resignButton.disabled = game.status !== 'active';
 }
@@ -390,6 +482,7 @@ function applyGameState(nextGame, { animate = false, nextViewer = null } = {}) {
   const previous = game;
   game = nextGame;
   chess = new Chess(game.fen);
+  if (game.clocks) clockSyncAt = performance.now();
 
   const sameFen = Boolean(previous && previous.fen === game.fen);
   const isNewMove =
@@ -535,6 +628,13 @@ function connectSocket() {
   });
 
   socket.on('game:cursor', receiveCursor);
+
+  socket.on('game:clock', (payload) => {
+    if (!game || !payload) return;
+    game.clocks = payload;
+    clockSyncAt = performance.now();
+    updateClockDisplay();
+  });
 }
 
 resignButton.addEventListener('click', async () => {
@@ -590,3 +690,7 @@ async function boot() {
 }
 
 void boot();
+
+setInterval(() => {
+  if (game) updateClockDisplay();
+}, 250);

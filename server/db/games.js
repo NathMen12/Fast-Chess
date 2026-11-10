@@ -117,6 +117,24 @@ export function createGamesRepository(db) {
      SET status = 'aborted', result_reason = 'server_restart', updated_at = ?, ended_at = ?
      WHERE mode <> 'bot' AND status IN ('waiting', 'starting', 'active')`
   );
+  const updateUserElo = db.prepare(
+    'UPDATE users SET elo = @elo, updated_at = @updatedAt WHERE id = @id'
+  );
+  const updateGameElo = db.prepare(
+    `UPDATE games SET
+       elo_applied = 1,
+       elo_white_before = @whiteBefore,
+       elo_black_before = @blackBefore,
+       elo_white_delta = @whiteDelta,
+       elo_black_delta = @blackDelta,
+       updated_at = @updatedAt
+     WHERE id = @gameId`
+  );
+  const applyEloTransaction = db.transaction((data) => {
+    updateUserElo.run({ id: data.whiteUserId, elo: data.whiteAfter, updatedAt: data.updatedAt });
+    updateUserElo.run({ id: data.blackUserId, elo: data.blackAfter, updatedAt: data.updatedAt });
+    updateGameElo.run(data);
+  });
 
   return {
     create(data) {
@@ -207,6 +225,11 @@ export function createGamesRepository(db) {
 
     abortUnfinishedHumanGames(now = new Date().toISOString()) {
       return abortUnfinishedHumanGames.run(now, now).changes;
+    },
+
+    applyElo(data) {
+      applyEloTransaction(data);
+      return mapGame(selectById.get(data.gameId));
     }
   };
 }

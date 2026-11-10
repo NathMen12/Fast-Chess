@@ -31,7 +31,8 @@ export async function startTestServer(overrides = {}) {
     config,
     users: services.users,
     logger,
-    gameService: services.gameService
+    gameService: services.gameService,
+    matchmaking: services.matchmaking
   });
 
   httpServer.listen(0, '127.0.0.1');
@@ -46,6 +47,7 @@ export async function startTestServer(overrides = {}) {
     services,
     users: services.users,
     gameService: services.gameService,
+    matchmaking: services.matchmaking,
     io: realtime.io,
     httpServer,
     async close() {

@@ -5,10 +5,11 @@ le matchmaking et le classement ELO.
 
 ## Etat du projet
 
-Le projet est construit par etapes. Le socle technique, l'echiquier, les comptes et le mode
-Entrainement contre bot sont en place : configuration, journalisation, serveur Express,
-securite, page d'accueil, moteur chess.js, plateau anime, inscription, connexion, profil,
-base SQLite, bots minimax, sauvegarde automatique et reprise des parties.
+Le projet est construit par etapes. Le socle technique, l'echiquier, les comptes, le mode
+Entrainement, le mode Personnalisee et le mode Classe sont en place : configuration,
+journalisation, serveur Express, securite, moteur chess.js, plateau anime, inscription,
+connexion, profil, base SQLite, bots minimax, sauvegarde, salles personnalisees, curseur
+fantome, matchmaking, pendules autoritaires, ELO et reprise des parties.
 
 ## Mode Entrainement
 
@@ -20,8 +21,27 @@ base SQLite, bots minimax, sauvegarde automatique et reprise des parties.
 - Chaque coup est sauvegarde automatiquement. La page `/training` liste les parties en
   pause et permet de les reprendre, les renommer ou les supprimer.
 - Une deconnexion met la partie en pause; une reconnexion reprend la position exacte.
+- Une file d'attente humaine est egalement disponible : premier arrive, premier apparie,
+  sans pendule et sans ELO.
 - Les niveaux de reflexion sont configures par `BOT_WORKERS`, `BOT_MOVE_DELAY_MS` et
   `BOT_MAX_THINK_MS`.
+
+## Mode Classe
+
+- File d'attente reservee aux comptes, avec appariement par ELO proche.
+- La tolerance commence a 100 points et s'elargit de 50 points toutes les 5 secondes,
+  jusqu'a 600 points.
+- Cadence par defaut : 10 minutes par joueur, configurable par `RANKED_MINUTES` et
+  `RANKED_INCREMENT_SECONDS`.
+- La pendule est autoritaire cote serveur. Elle demarre lorsque les deux joueurs sont
+  connectes et s'arrete a la fin de la partie. Le client affiche les deux pendules et se
+  resynchronise chaque seconde.
+- Classement initial : 1200. Formule ELO standard, facteur K configurable (`ELO_K`, 32 par
+  defaut), variation arrondie et conservee dans l'historique.
+- Temps ecoule, abandon, echec et mat, nulle et deconnexion prolongee terminent la partie.
+  Les deux joueurs deconnectes annulent la partie sans variation ELO.
+- Les parties classees et d'entrainement humain demarrent dans une phase d'attente tant que
+  les deux joueurs ne sont pas connectes; un delai de 30 secondes annule le demarrage.
 
 ## Mode Personnalisee
 

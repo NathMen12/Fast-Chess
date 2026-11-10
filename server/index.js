@@ -36,7 +36,8 @@ const realtime = createRealtime({
   config,
   users: services.users,
   logger,
-  gameService: services.gameService
+  gameService: services.gameService,
+  matchmaking: services.matchmaking
 });
 
 server.on('error', (error) => {

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Partie classée - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/queue.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/ranked" aria-current="page">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <header class="training-header">
+        <div>
+          <span class="hero__eyebrow">Mode classé</span>
+          <h1>Partie classée</h1>
+          <p>
+            Affrontez un joueur de niveau proche. La pendule est gérée par le serveur et le
+            classement ELO est mis à jour à la fin de la partie.
+          </p>
+        </div>
+        <a class="button button--ghost" href="/profile">Voir mon profil</a>
+      </header>
+
+      <div class="queue-layout">
+        <section class="card queue-card" aria-labelledby="search-title">
+          <h2 id="search-title">Rechercher un adversaire</h2>
+
+          <div class="queue-elo">
+            <strong class="queue-elo__value" id="ranked-elo">-</strong>
+            <span class="queue-elo__label">Votre classement ELO</span>
+          </div>
+
+          <ul class="queue-rules">
+            <li>Cadence par défaut : 10 minutes par joueur.</li>
+            <li>Appariement par ELO proche, tolérance élargie avec l'attente.</li>
+            <li>Aucun bot, aucun classement modifié en cas d'annulation.</li>
+          </ul>
+
+          <div class="queue-actions">
+            <button class="button" type="button" id="queue-start">Chercher une partie</button>
+            <button class="button button--ghost" type="button" id="queue-cancel" hidden>
+              Annuler la recherche
+            </button>
+          </div>
+
+          <div class="queue-panel" id="queue-panel" hidden>
+            <div class="queue-status">
+              <span class="queue-spinner" aria-hidden="true"></span>
+              <div>
+                <p class="queue-status__text" id="queue-text">Recherche en cours...</p>
+                <p class="queue-status__meta" id="queue-meta"></p>
+              </div>
+            </div>
+          </div>
+
+          <p class="form-message queue-message" id="queue-message" role="alert" tabindex="-1" hidden></p>
+        </section>
+
+        <aside class="card queue-side">
+          <h2>Classement ELO</h2>
+          <p>
+            Chaque joueur démarre à 1200 points. La formule standard est utilisée avec un
+            facteur K de 32. Une victoire rapporte des points, une défaite en retire.
+          </p>
+          <ul>
+            <li>La pendule démarre quand les deux joueurs sont connectés.</li>
+            <li>Une déconnexion laisse 30 secondes de reconnexion.</li>
+            <li>Le temps écoulé entraîne la perte de la partie.</li>
+          </ul>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Plateforme d'échecs en ligne</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/ranked.js"></script>
+</body>
+</html>

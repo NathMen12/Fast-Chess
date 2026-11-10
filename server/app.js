@@ -142,6 +142,11 @@ export function createApp({ config, logger, users, gameService }) {
     res.sendFile(page('training.html'));
   });
 
+  app.get('/ranked', requirePageUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('ranked.html'));
+  });
+
   app.get('/custom', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('custom.html'));

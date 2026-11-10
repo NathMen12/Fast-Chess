@@ -363,3 +363,82 @@
     transform: scale(1) translateY(0);
   }
 }
+.player-strip__right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.player-clock {
+  min-width: 62px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.player-clock[hidden] {
+  display: none;
+}
+
+.player-clock.is-active {
+  border-color: var(--sage);
+  background: var(--sage-soft);
+  color: var(--sage-strong);
+  font-weight: 700;
+}
+
+.player-clock.is-low {
+  border-color: #d9b9b4;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.clock-panel__value.is-low {
+  color: var(--danger);
+}
+
+.game-result__elo {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+
+.game-result__elo[hidden] {
+  display: none;
+}
+
+.game-result__elo.is-positive {
+  background: var(--sage-soft);
+  color: var(--sage-strong);
+}
+
+.game-result__elo.is-negative {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+@media (max-width: 520px) {
+  .player-strip__right {
+    gap: var(--space-2);
+  }
+
+  .player-clock {
+    min-width: 54px;
+    font-size: 0.82rem;
+  }
+}
+
+.game-layout[hidden] {
+  display: none;
+}

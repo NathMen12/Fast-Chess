@@ -1,7 +1,7 @@
 import { Server } from 'socket.io';
 import { parseCookieHeader } from '../auth/cookies.js';
 import { resolveIdentity } from '../auth/middleware.js';
-import { AppError } from '../utils/errors.js';
+import { AppError, UnauthorizedError } from '../utils/errors.js';
 
 function respond(ack, payload) {
   if (typeof ack === 'function') ack(payload);
@@ -20,7 +20,7 @@ function publicError(error) {
   };
 }
 
-export function createRealtime({ httpServer, config, users, logger, gameService }) {
+export function createRealtime({ httpServer, config, users, logger, gameService, matchmaking }) {
   const io = new Server(httpServer, {
     serveClient: true,
     maxHttpBufferSize: 64 * 1024,
@@ -68,6 +68,39 @@ export function createRealtime({ httpServer, config, users, logger, gameService 
         ? 'invite'
         : 'anonyme';
     logger.info(`Connexion socket: ${label}`);
+
+    if (socket.data.account) {
+      socket.join(`user:${socket.data.account.id}`);
+    }
+
+    socket.on('queue:join', (payload, ack) => {
+      try {
+        if (!socket.data.account) throw new UnauthorizedError('Un compte est requis.');
+        const mode = payload?.mode;
+        const status = matchmaking.join(
+          socket.data.account,
+          mode,
+          socket.id
+        );
+        respond(ack, { ok: true, status });
+      } catch (error) {
+        const payloadError = publicError(error);
+        if (error?.status && error.status < 500) {
+          logger.alert(`File d attente refusee: ${payloadError.message}`);
+        } else {
+          logger.error('Echec de jointure de file', error);
+        }
+        socket.emit('queue:error', payloadError);
+        respond(ack, { ok: false, ...payloadError });
+      }
+    });
+
+    socket.on('queue:leave', (payload, ack) => {
+      if (socket.data.account) {
+        matchmaking.leave(socket.data.account.id, payload?.mode);
+      }
+      respond(ack, { ok: true });
+    });
 
     socket.on('game:join', async (payload, ack) => {
       try {
@@ -172,6 +205,7 @@ export function createRealtime({ httpServer, config, users, logger, gameService 
 
     socket.on('disconnect', (reason) => {
       logger.info(`Deconnexion socket: ${label} (${reason})`);
+      matchmaking.leaveSocket(socket.id);
 
       for (const gameId of socket.data.gameIds) {
         const descriptor = gameService.playerDescriptor(gameId, socket.data.identity);
@@ -193,6 +227,12 @@ export function createRealtime({ httpServer, config, users, logger, gameService 
   gameService.setEmitter((gameId, event, payload) => {
     io.to(`game:${gameId}`).emit(event, payload);
   });
+
+  if (matchmaking) {
+    matchmaking.setNotifier((userId, event, payload) => {
+      io.to(`user:${userId}`).emit(event, payload);
+    });
+  }
 
   return {
     io,
