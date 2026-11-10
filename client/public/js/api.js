@@ -36,7 +36,7 @@ export async function api(path, { method = 'GET', body, headers = {} } = {}) {
   }
 
   if (!response.ok) {
-    throw new ApiError(data?.error ?? 'La requete a echoue.', {
+    throw new ApiError(data?.error ?? 'La requête a échoué.', {
       status: response.status,
       code: data?.code ?? null
     });

@@ -1,7 +1,10 @@
+import http from 'node:http';
 import { once } from 'node:events';
 import { createApp } from '../../server/app.js';
 import { loadConfig } from '../../server/config.js';
 import { openDatabase } from '../../server/db/index.js';
+import { createServices } from '../../server/services.js';
+import { createRealtime } from '../../server/realtime/index.js';
 import { baseEnv, silentLogger } from './env.js';
 
 export async function startTestServer(overrides = {}) {
@@ -14,20 +17,43 @@ export async function startTestServer(overrides = {}) {
   );
   const logger = silentLogger();
   const db = openDatabase({ config, logger });
-  const app = createApp({ config, logger, db });
+  const services = createServices({ config, db, logger });
+  const app = createApp({
+    config,
+    logger,
+    users: services.users,
+    gameService: services.gameService
+  });
 
-  const server = app.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address();
+  const httpServer = http.createServer(app);
+  const realtime = createRealtime({
+    httpServer,
+    config,
+    users: services.users,
+    logger,
+    gameService: services.gameService
+  });
+
+  httpServer.listen(0, '127.0.0.1');
+  await once(httpServer, 'listening');
+  const { port } = httpServer.address();
 
   return {
     baseUrl: `http://127.0.0.1:${port}`,
     config,
     db,
     logger,
-    server,
+    services,
+    users: services.users,
+    gameService: services.gameService,
+    io: realtime.io,
+    httpServer,
     async close() {
-      await new Promise((resolve) => server.close(resolve));
+      await realtime.close();
+      if (httpServer.listening) {
+        await new Promise((resolve) => httpServer.close(resolve));
+      }
+      await services.shutdown();
       db.close();
     }
   };

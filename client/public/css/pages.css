@@ -298,6 +298,94 @@
   text-align: center;
 }
 
+.history-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.history-list[hidden] {
+  display: none;
+}
+
+.history-row {
+  display: grid;
+  grid-template-columns: 112px 104px minmax(0, 1fr) 90px 64px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.history-row:last-child {
+  border-bottom: 0;
+}
+
+a.history-row:hover {
+  background: var(--surface-strong);
+  text-decoration: none;
+}
+
+.history-row__date {
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.history-row__mode {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+
+.history-row__opponent {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.history-outcome {
+  display: inline-flex;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--sage-soft);
+  color: var(--sage-strong);
+}
+
+.history-outcome--loss {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.history-outcome--draw,
+.history-outcome--incomplete {
+  background: var(--paper);
+  color: var(--ink-muted);
+  border: 1px solid var(--line);
+}
+
+.history-row__elo {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.history-row__elo--positive {
+  color: var(--sage-strong);
+}
+
+.history-row__elo--negative {
+  color: var(--danger);
+}
+
 @media (max-width: 900px) {
   .profile-grid {
     grid-template-columns: 1fr;
@@ -306,5 +394,28 @@
   .page-header {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .history-row {
+    grid-template-columns: 1fr auto;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .history-row__mode,
+  .history-row__date,
+  .history-row__elo {
+    font-size: 0.75rem;
+  }
+
+  .history-row__opponent {
+    grid-column: 1 / -1;
+  }
+
+  .history-row__elo {
+    text-align: left;
+  }
+
+  .history-outcome {
+    justify-self: end;
   }
 }

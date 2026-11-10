@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Partie - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/board.css">
+  <link rel="stylesheet" href="/static/css/game.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div id="game-loading" class="card game-loading" role="status">
+        Chargement de la partie...
+      </div>
+
+      <div id="game-error" class="card game-load-error" role="alert" hidden>
+        <h1>Partie indisponible</h1>
+        <p id="game-error-text">La partie demandée est introuvable.</p>
+        <p><a class="button" href="/">Retour à l'accueil</a></p>
+      </div>
+
+      <div id="game-root" class="game-layout" hidden>
+        <section class="game-board-column" aria-label="Échiquier et joueurs">
+          <div class="player-strip" id="opponent-strip" aria-label="Adversaire"></div>
+
+          <div class="board-stage">
+            <div id="board"></div>
+
+            <div class="game-result" id="result-overlay" hidden>
+              <div class="game-result__panel">
+                <span class="game-result__eyebrow" id="result-eyebrow">Partie terminée</span>
+                <h2 class="game-result__title" id="result-title">Résultat</h2>
+                <p class="game-result__reason" id="result-reason"></p>
+                <div class="game-result__actions">
+                  <a class="button" id="result-again" href="/training">Nouvelle partie</a>
+                  <a class="button button--ghost" href="/">Accueil</a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="player-strip player-strip--self" id="self-strip" aria-label="Votre profil"></div>
+        </section>
+
+        <aside class="card game-side" aria-label="Informations de la partie">
+          <div class="game-side__head">
+            <span class="badge" id="game-mode">Entraînement</span>
+            <h1 id="game-title">Partie</h1>
+            <p id="game-subtitle">Chargement...</p>
+          </div>
+
+          <div class="clock-panel">
+            <span class="clock-panel__label">Pendule</span>
+            <strong class="clock-panel__value" id="clock-value">Sans pendule</strong>
+          </div>
+
+          <p class="game-status" id="game-status" role="status" aria-live="polite">
+            Chargement...
+          </p>
+
+          <div class="game-actions">
+            <button class="button button--danger" id="resign-button" type="button" disabled>
+              Abandonner
+            </button>
+            <a class="button button--ghost" href="/training">Quitter</a>
+          </div>
+
+          <section class="game-section" aria-labelledby="moves-title">
+            <h2 id="moves-title">Coups joués</h2>
+            <ol class="move-list" id="move-list">
+              <li class="move-list__empty">Aucun coup joué.</li>
+            </ol>
+          </section>
+
+          <section class="game-section" id="bot-info" hidden aria-labelledby="bot-title">
+            <h2 id="bot-title">Adversaire</h2>
+            <div class="bot-info" id="bot-description"></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Plateforme d'échecs en ligne</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/game.js"></script>
+</body>
+</html>

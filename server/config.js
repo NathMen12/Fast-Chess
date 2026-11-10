@@ -58,6 +58,9 @@ export function loadConfig(env = process.env) {
   const queueRangeStep = readInteger(env, 'QUEUE_RANGE_STEP', 50, { min: 1, max: 1000 }, issues);
   const queueRangeIntervalSeconds = readInteger(env, 'QUEUE_RANGE_INTERVAL_SECONDS', 5, { min: 1, max: 60 }, issues);
   const queueMaxRange = readInteger(env, 'QUEUE_MAX_RANGE', 600, { min: 100, max: 3000 }, issues);
+  const botWorkers = readInteger(env, 'BOT_WORKERS', 2, { min: 1, max: 4 }, issues);
+  const botMoveDelayMs = readInteger(env, 'BOT_MOVE_DELAY_MS', 450, { min: 0, max: 5000 }, issues);
+  const botMaxThinkMs = readInteger(env, 'BOT_MAX_THINK_MS', 900, { min: 100, max: 10000 }, issues);
 
   const jwtSecret = readString(env, 'JWT_SECRET', '');
   if (jwtSecret.length < 32) {
@@ -96,6 +99,11 @@ export function loadConfig(env = process.env) {
       rangeStep: queueRangeStep,
       rangeIntervalMs: queueRangeIntervalSeconds * 1000,
       maxRange: queueMaxRange
+    }),
+    bots: Object.freeze({
+      workers: botWorkers,
+      moveDelayMs: botMoveDelayMs,
+      maxThinkMs: botMaxThinkMs
     }),
     cookieSecure: isProduction,
     trustProxy: isProduction ? 1 : false,

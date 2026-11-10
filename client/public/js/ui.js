@@ -23,7 +23,7 @@ function renderUser(slot, user) {
     element('span', 'account-elo', `${user.elo} ELO`)
   );
 
-  const logout = element('button', 'button button--ghost button--small', 'Deconnexion');
+  const logout = element('button', 'button button--ghost button--small', 'Déconnexion');
   logout.type = 'button';
   logout.addEventListener('click', async () => {
     logout.disabled = true;
@@ -32,7 +32,7 @@ function renderUser(slot, user) {
       window.location.assign('/');
     } catch {
       logout.disabled = false;
-      setFormMessage(messageFor(slot), 'La deconnexion a echoue. Reessayez.', 'error');
+      setFormMessage(messageFor(slot), 'La déconnexion a échoué. Réessayez.', 'error');
     }
   });
 
@@ -101,6 +101,132 @@ export function formatDate(iso) {
     month: 'long',
     year: 'numeric'
   }).format(date);
+}
+
+function closeAndResolve(dialog, resolve, value) {
+  if (dialog.open) dialog.close();
+  dialog.remove();
+  resolve(value);
+}
+
+export function confirmAction({
+  title = 'Confirmation',
+  message = '',
+  confirmLabel = 'Confirmer',
+  cancelLabel = 'Annuler',
+  danger = false
+} = {}) {
+  return new Promise((resolve) => {
+    const dialog = element('dialog', 'modal');
+    const panel = element('div', 'modal__panel');
+    const heading = element('h2', 'modal__title', title);
+    const text = element('p', 'modal__text', message);
+    const actions = element('div', 'modal__actions');
+
+    const cancel = element('button', 'button button--ghost', cancelLabel);
+    cancel.type = 'button';
+
+    const confirm = element(
+      'button',
+      `button${danger ? ' button--danger' : ''}`,
+      confirmLabel
+    );
+    confirm.type = 'button';
+
+    cancel.addEventListener('click', () => closeAndResolve(dialog, resolve, false));
+    confirm.addEventListener('click', () => closeAndResolve(dialog, resolve, true));
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeAndResolve(dialog, resolve, false);
+    });
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) closeAndResolve(dialog, resolve, false);
+    });
+
+    actions.append(cancel, confirm);
+    panel.append(heading, text, actions);
+    dialog.append(panel);
+    document.body.append(dialog);
+    dialog.showModal();
+    confirm.focus();
+  });
+}
+
+export function textPrompt({
+  title = 'Modifier',
+  label = 'Valeur',
+  value = '',
+  maxLength = 60,
+  confirmLabel = 'Enregistrer'
+} = {}) {
+  return new Promise((resolve) => {
+    const dialog = element('dialog', 'modal');
+    const form = element('form', 'modal__panel');
+    const heading = element('h2', 'modal__title', title);
+
+    const field = element('div', 'field');
+    const fieldId = `modal-input-${Date.now()}`;
+    const inputLabel = element('label', '', label);
+    inputLabel.htmlFor = fieldId;
+    const input = element('input');
+    input.id = fieldId;
+    input.name = 'value';
+    input.type = 'text';
+    input.value = value;
+    input.maxLength = maxLength;
+    input.autocomplete = 'off';
+    field.append(inputLabel, input);
+
+    const actions = element('div', 'modal__actions');
+    const cancel = element('button', 'button button--ghost', 'Annuler');
+    cancel.type = 'button';
+    const confirm = element('button', 'button', confirmLabel);
+    confirm.type = 'submit';
+
+    cancel.addEventListener('click', () => closeAndResolve(dialog, resolve, null));
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      closeAndResolve(dialog, resolve, input.value.trim());
+    });
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeAndResolve(dialog, resolve, null);
+    });
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) closeAndResolve(dialog, resolve, null);
+    });
+
+    actions.append(cancel, confirm);
+    form.append(heading, field, actions);
+    dialog.append(form);
+    document.body.append(dialog);
+    dialog.showModal();
+    input.focus();
+    input.select();
+  });
+}
+
+export function showToast(message, type = 'info', duration = 4200) {
+  let region = document.getElementById('toast-region');
+  if (!region) {
+    region = element('div', 'toast-region');
+    region.id = 'toast-region';
+    region.setAttribute('aria-live', 'polite');
+    region.setAttribute('aria-atomic', 'false');
+    document.body.append(region);
+  }
+
+  const toast = element('div', `toast toast--${type}`, message);
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  region.append(toast);
+
+  requestAnimationFrame(() => toast.classList.add('is-visible'));
+
+  setTimeout(() => {
+    toast.classList.remove('is-visible');
+    setTimeout(() => toast.remove(), 220);
+  }, duration);
 }
 
 if (document.readyState === 'loading') {

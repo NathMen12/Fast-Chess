@@ -1,9 +1,10 @@
 import http from 'node:http';
 import dotenv from 'dotenv';
-import { Server } from 'socket.io';
 import { loadConfig } from './config.js';
 import { createApp } from './app.js';
 import { openDatabase } from './db/index.js';
+import { createServices } from './services.js';
+import { createRealtime } from './realtime/index.js';
 import { logger } from './utils/logger.js';
 
 dotenv.config({ quiet: true });
@@ -22,22 +23,20 @@ try {
   logger.fatal('Impossible d ouvrir la base de donnees', error);
 }
 
-const app = createApp({ config, logger, db });
-const server = http.createServer(app);
-
-const io = new Server(server, {
-  serveClient: true,
-  maxHttpBufferSize: 64 * 1024,
-  pingInterval: 25000,
-  pingTimeout: 20000
+const services = createServices({ config, db, logger });
+const app = createApp({
+  config,
+  logger,
+  users: services.users,
+  gameService: services.gameService
 });
-
-io.on('connection', (socket) => {
-  logger.info(`Connexion socket ${socket.id}`);
-
-  socket.on('disconnect', (reason) => {
-    logger.info(`Deconnexion socket ${socket.id} (${reason})`);
-  });
+const server = http.createServer(app);
+const realtime = createRealtime({
+  httpServer: server,
+  config,
+  users: services.users,
+  logger,
+  gameService: services.gameService
 });
 
 server.on('error', (error) => {
@@ -55,45 +54,49 @@ let shuttingDown = false;
 function closeDatabase() {
   try {
     db.close();
-  } catch (closeError) {
-    logger.error('Erreur lors de la fermeture de la base de donnees', closeError);
+  } catch (error) {
+    logger.error('Erreur lors de la fermeture de la base de donnees', error);
     process.exitCode = 1;
   }
 }
 
-function shutdown(signal) {
+async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
 
   logger.info(`Arret demande (${signal})`);
 
-  io.close();
-
-  if (!server.listening) {
-    closeDatabase();
-    logger.info('Serveur arrete proprement');
-    return;
-  }
-
-  server.close((error) => {
-    if (error) {
-      logger.error('Erreur lors de la fermeture du serveur', error);
-      process.exitCode = 1;
-      return;
-    }
-
-    closeDatabase();
-    logger.info('Serveur arrete proprement');
-  });
-
-  setTimeout(() => {
+  const forceExit = setTimeout(() => {
     logger.error('Arret force apres expiration du delai');
     process.exit(1);
-  }, 5000).unref();
+  }, 8000);
+  forceExit.unref();
+
+  try {
+    await realtime.close();
+
+    if (server.listening) {
+      await new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+
+    await services.shutdown();
+    closeDatabase();
+    clearTimeout(forceExit);
+    logger.info('Serveur arrete proprement');
+  } catch (error) {
+    logger.error('Erreur pendant l arret du serveur', error);
+    process.exitCode = 1;
+  }
 }
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => {
+  void shutdown('SIGINT');
+});
+process.on('SIGTERM', () => {
+  void shutdown('SIGTERM');
+});
 
 process.on('uncaughtException', (error) => {
   logger.fatal('Exception non interceptee', error);

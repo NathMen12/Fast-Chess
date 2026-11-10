@@ -109,6 +109,14 @@ export class ChessGame {
     return this.chess.history({ verbose: true }).map(publicMove);
   }
 
+  legalMoves(square) {
+    const moves = this.chess.moves({
+      ...(square ? { square } : {}),
+      verbose: true
+    });
+    return moves.map(publicMove);
+  }
+
   getCheckSquare() {
     if (!this.chess.isCheck()) return null;
 

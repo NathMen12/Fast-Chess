@@ -279,6 +279,7 @@ export class Board {
         ...options,
         lastMove: { from: move.from, to: move.to, color: move.color, san: move.san }
       });
+      if (typeof options.onComplete === 'function') options.onComplete();
       return;
     }
 
@@ -288,6 +289,7 @@ export class Board {
         ...options,
         lastMove: { from: move.from, to: move.to, color: move.color, san: move.san }
       });
+      if (typeof options.onComplete === 'function') options.onComplete();
       return;
     }
 

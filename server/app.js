@@ -3,10 +3,10 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import { createUsersRepository } from './db/users.js';
 import { createIdentityMiddleware, requirePageUser } from './auth/middleware.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createUsersRouter } from './routes/users.js';
+import { createGamesRouter } from './routes/games.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(here, '..');
@@ -17,13 +17,13 @@ function page(name) {
   return path.join(publicDir, name);
 }
 
-export function createApp({ config, logger, db }) {
+export function createApp({ config, logger, users, gameService }) {
   if (!config) throw new Error('createApp: configuration manquante.');
   if (!logger) throw new Error('createApp: logger manquant.');
-  if (!db) throw new Error('createApp: base de donnees manquante.');
+  if (!users) throw new Error('createApp: depot utilisateurs manquant.');
+  if (!gameService) throw new Error('createApp: service de jeu manquant.');
 
   const app = express();
-  const users = createUsersRepository(db);
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -114,6 +114,7 @@ export function createApp({ config, logger, db }) {
 
   app.use('/api/auth', createAuthRouter({ config, users, logger }));
   app.use('/api/users', createUsersRouter({ users }));
+  app.use('/api', createGamesRouter({ gameService, logger }));
 
   app.get('/login', (req, res) => {
     if (req.user) {
@@ -134,6 +135,16 @@ export function createApp({ config, logger, db }) {
   app.get('/profile', requirePageUser, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('profile.html'));
+  });
+
+  app.get('/training', requirePageUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('training.html'));
+  });
+
+  app.get('/game/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('game.html'));
   });
 
   app.get('/', (req, res) => {

@@ -8,28 +8,34 @@ import {
 } from './cookies.js';
 import { signGuestToken, verifyGuestToken, verifyUserToken } from './tokens.js';
 
+export function resolveIdentity({ cookies, config, users }) {
+  let user = null;
+  let guest = null;
+
+  const sessionToken = cookies?.[SESSION_COOKIE];
+  if (sessionToken) {
+    const payload = verifyUserToken(sessionToken, config);
+    if (payload) {
+      const found = users.findById(payload.userId);
+      if (found) user = found;
+    }
+  }
+
+  const guestToken = cookies?.[GUEST_COOKIE];
+  if (!user && guestToken) {
+    const payload = verifyGuestToken(guestToken, config);
+    if (payload) guest = { id: payload.guestId };
+  }
+
+  return { user, guest };
+}
+
 export function createIdentityMiddleware({ config, users }) {
   return function attachIdentity(req, res, next) {
-    req.user = null;
-    req.guest = null;
-
     const cookies = req.cookies ?? parseCookieHeader(req.headers.cookie);
-
-    const sessionToken = cookies[SESSION_COOKIE];
-    if (sessionToken) {
-      const payload = verifyUserToken(sessionToken, config);
-      if (payload) {
-        const user = users.findById(payload.userId);
-        if (user) req.user = user;
-      }
-    }
-
-    const guestToken = cookies[GUEST_COOKIE];
-    if (!req.user && guestToken) {
-      const payload = verifyGuestToken(guestToken, config);
-      if (payload) req.guest = { id: payload.guestId };
-    }
-
+    const { user, guest } = resolveIdentity({ cookies, config, users });
+    req.user = user;
+    req.guest = guest;
     next();
   };
 }
@@ -40,6 +46,21 @@ export function requireUser(req, res, next) {
     return;
   }
   next();
+}
+
+export function requireIdentity(req, res, next) {
+  if (!req.user && !req.guest) {
+    next(new UnauthorizedError());
+    return;
+  }
+  next();
+}
+
+export function requestIdentity(req) {
+  return {
+    userId: req.user?.id ?? null,
+    guestId: req.guest?.id ?? null
+  };
 }
 
 export function requirePageUser(req, res, next) {

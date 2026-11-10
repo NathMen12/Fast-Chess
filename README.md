@@ -5,9 +5,23 @@ le matchmaking et le classement ELO.
 
 ## Etat du projet
 
-Le projet est construit par etapes. Le socle technique, l'echiquier et les comptes sont en place :
-configuration, journalisation, serveur Express, securite de base, page d'accueil, moteur chess.js,
-plateau anime, inscription, connexion, profil et base SQLite.
+Le projet est construit par etapes. Le socle technique, l'echiquier, les comptes et le mode
+Entrainement contre bot sont en place : configuration, journalisation, serveur Express,
+securite, page d'accueil, moteur chess.js, plateau anime, inscription, connexion, profil,
+base SQLite, bots minimax, sauvegarde automatique et reprise des parties.
+
+## Mode Entrainement
+
+- Cinq bots avec styles et niveaux differents : debutant, agressif, defensif, positionnel.
+- Le moteur utilise une recherche minimax avec elagage alpha-beta, evalue le materiel,
+  le centre, le developpement, la structure de pions et la securite du roi.
+- Les calculs tournent dans des workers Node pour ne jamais bloquer le serveur.
+- Les parties de bot sont sans pendule et ne modifient jamais le classement ELO.
+- Chaque coup est sauvegarde automatiquement. La page `/training` liste les parties en
+  pause et permet de les reprendre, les renommer ou les supprimer.
+- Une deconnexion met la partie en pause; une reconnexion reprend la position exacte.
+- Les niveaux de reflexion sont configures par `BOT_WORKERS`, `BOT_MOVE_DELAY_MS` et
+  `BOT_MAX_THINK_MS`.
 
 ## Comptes
 

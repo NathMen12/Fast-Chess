@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entraînement - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/training.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training" aria-current="page">Entraînement</a></li>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <header class="training-header">
+        <div>
+          <span class="hero__eyebrow">Entraînement</span>
+          <h1>Choisir un adversaire</h1>
+          <p>
+            Jouez contre un bot sans enjeu de classement. Chaque partie est sauvegardée
+            automatiquement et peut être reprise plus tard.
+          </p>
+        </div>
+        <a class="button button--ghost" href="/profile">Voir mon profil</a>
+      </header>
+
+      <div class="color-choice">
+        <span class="color-choice__label" id="color-label">Vos pièces</span>
+        <div class="segmented" role="group" aria-labelledby="color-label">
+          <button type="button" data-color="w" aria-pressed="true">Blancs</button>
+          <button type="button" data-color="random" aria-pressed="false">Aléatoire</button>
+          <button type="button" data-color="b" aria-pressed="false">Noirs</button>
+        </div>
+      </div>
+
+      <p id="training-message" class="form-message" role="alert" tabindex="-1" hidden></p>
+
+      <section class="training-section" aria-labelledby="bots-title">
+        <div class="section-heading">
+          <h2 id="bots-title">Bots disponibles</h2>
+        </div>
+        <p class="training-section__lead">
+          Chaque bot possède un style et un niveau différents. La partie démarre dès que vous
+          choisissez un adversaire.
+        </p>
+        <div id="bots-grid" class="bots-grid" aria-live="polite">
+          <p class="training-loading">Chargement des bots...</p>
+        </div>
+      </section>
+
+      <section class="training-section" aria-labelledby="saved-title">
+        <div class="section-heading">
+          <h2 id="saved-title">Parties sauvegardées</h2>
+          <button id="refresh-saved" class="button button--ghost button--small" type="button">
+            Rafraîchir
+          </button>
+        </div>
+        <p class="training-section__lead">
+          Les parties interrompues reprennent exactement à la position quittée.
+        </p>
+        <div id="saved-games" aria-live="polite">
+          <p class="training-loading">Chargement des parties...</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Plateforme d'échecs en ligne</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/training.js"></script>
+</body>
+</html>
