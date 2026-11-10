@@ -6,10 +6,11 @@ le matchmaking et le classement ELO.
 ## Etat du projet
 
 Le projet est construit par etapes. Le socle technique, l'echiquier, les comptes, le mode
-Entrainement, le mode Personnalisee et le mode Classe sont en place : configuration,
-journalisation, serveur Express, securite, moteur chess.js, plateau anime, inscription,
-connexion, profil, base SQLite, bots minimax, sauvegarde, salles personnalisees, curseur
-fantome, matchmaking, pendules autoritaires, ELO et reprise des parties.
+Entrainement, le mode Personnalisee, le mode Classe, les amis et les invitations sont en
+place : configuration, journalisation, serveur Express, securite, moteur chess.js, plateau
+anime, inscription, connexion, profil, base SQLite, bots minimax, sauvegarde, salles
+personnalisees, curseur fantome, matchmaking, pendules autoritaires, ELO, presence en ligne,
+demandes d'amis, invitations temps reel et reprise des parties.
 
 ## Mode Entrainement
 
@@ -59,6 +60,23 @@ fantome, matchmaking, pendules autoritaires, ELO et reprise des parties.
   l'echiquier, limite a environ 30 Hz et interpole cote client avec `requestAnimationFrame`.
 - Une deconnexion laisse 30 secondes de reconnexion. Au-dela, forfait automatique. Si les
   deux joueurs sont deconnectes, la partie est annulee sans ELO.
+
+## Amis et invitations
+
+- Recherche d'un joueur par prefixe de pseudo, demande d'ami, acceptation, refus et
+  suppression. Une demande croisee est acceptee automatiquement.
+- Liste d'amis avec etat en ligne ou hors ligne en temps reel. La presence est diffusee
+  aux amis a chaque connexion ou deconnexion complete.
+- Les notifications de demande, d'acceptation, de refus et de suppression arrivent en
+  temps reel sur toutes les pages d'un compte connecte.
+- Invitation en temps reel vers une partie personnalisee (cadence 10+0, couleur aleatoire)
+  ou une partie d'entrainement. L'invitation n'est possible qu'entre amis et si les deux
+  joueurs sont en ligne et sans partie humaine active.
+- Une invitation expire apres 60 secondes. Une invitation personnalisee cree une salle
+  privee; la salle est annulee si l'invitation est refusee ou expire.
+- Les invitations sont conservees en memoire; un redemarrage du serveur les supprime.
+- La boite de dialogue d'invitation est globale : elle peut apparaitre sur n'importe
+  quelle page du site, y compris pendant une partie.
 
 ## Comptes
 

@@ -30,6 +30,13 @@ export function createUsersRepository(db) {
   const updateElo = db.prepare(
     'UPDATE users SET elo = @elo, updated_at = @updatedAt WHERE id = @id'
   );
+  const searchUsers = db.prepare(
+    `SELECT * FROM users
+     WHERE username LIKE @prefix COLLATE NOCASE
+       AND id != @excludeId
+     ORDER BY username COLLATE NOCASE ASC
+     LIMIT @limit`
+  );
 
   return {
     create({ username, passwordHash, elo }) {
@@ -55,6 +62,13 @@ export function createUsersRepository(db) {
     setElo(id, elo) {
       updateElo.run({ id, elo, updatedAt: new Date().toISOString() });
       return this.findById(id);
+    },
+
+    search(query, { excludeId = 0, limit = 10 } = {}) {
+      const prefix = `${String(query ?? '').trim()}%`;
+      return searchUsers
+        .all({ prefix, excludeId, limit })
+        .map((row) => toPublic(mapUser(row)));
     },
 
     toPublic

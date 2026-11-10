@@ -28,7 +28,11 @@ const app = createApp({
   config,
   logger,
   users: services.users,
-  gameService: services.gameService
+  gameService: services.gameService,
+  friends: services.friends,
+  presence: services.presence,
+  notifications: services.notifications,
+  inviteService: services.inviteService
 });
 const server = http.createServer(app);
 const realtime = createRealtime({
@@ -37,7 +41,10 @@ const realtime = createRealtime({
   users: services.users,
   logger,
   gameService: services.gameService,
-  matchmaking: services.matchmaking
+  matchmaking: services.matchmaking,
+  friends: services.friends,
+  presence: services.presence,
+  notifications: services.notifications
 });
 
 server.on('error', (error) => {

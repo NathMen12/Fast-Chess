@@ -22,7 +22,11 @@ export async function startTestServer(overrides = {}) {
     config,
     logger,
     users: services.users,
-    gameService: services.gameService
+    gameService: services.gameService,
+    friends: services.friends,
+    presence: services.presence,
+    notifications: services.notifications,
+    inviteService: services.inviteService
   });
 
   const httpServer = http.createServer(app);
@@ -32,7 +36,10 @@ export async function startTestServer(overrides = {}) {
     users: services.users,
     logger,
     gameService: services.gameService,
-    matchmaking: services.matchmaking
+    matchmaking: services.matchmaking,
+    friends: services.friends,
+    presence: services.presence,
+    notifications: services.notifications
   });
 
   httpServer.listen(0, '127.0.0.1');
@@ -46,8 +53,11 @@ export async function startTestServer(overrides = {}) {
     logger,
     services,
     users: services.users,
+    friends: services.friends,
+    presence: services.presence,
     gameService: services.gameService,
     matchmaking: services.matchmaking,
+    inviteService: services.inviteService,
     io: realtime.io,
     httpServer,
     async close() {

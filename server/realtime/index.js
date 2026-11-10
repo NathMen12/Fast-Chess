@@ -20,13 +20,29 @@ function publicError(error) {
   };
 }
 
-export function createRealtime({ httpServer, config, users, logger, gameService, matchmaking }) {
+export function createRealtime({
+  httpServer,
+  config,
+  users,
+  logger,
+  gameService,
+  matchmaking,
+  friends,
+  presence,
+  notifications
+}) {
   const io = new Server(httpServer, {
     serveClient: true,
     maxHttpBufferSize: 64 * 1024,
     pingInterval: 25000,
     pingTimeout: 20000
   });
+
+  function notifyFriendsPresence(userId, online) {
+    for (const friendId of friends.friendIds(userId)) {
+      io.to(`user:${friendId}`).emit('friend:presence', { userId, online });
+    }
+  }
 
   io.use((socket, next) => {
     const cookies = parseCookieHeader(socket.handshake.headers.cookie);
@@ -71,6 +87,10 @@ export function createRealtime({ httpServer, config, users, logger, gameService,
 
     if (socket.data.account) {
       socket.join(`user:${socket.data.account.id}`);
+      const cameOnline = presence.add(socket.data.account.id, socket.id);
+      if (cameOnline) {
+        notifyFriendsPresence(socket.data.account.id, true);
+      }
     }
 
     socket.on('queue:join', (payload, ack) => {
@@ -207,6 +227,13 @@ export function createRealtime({ httpServer, config, users, logger, gameService,
       logger.info(`Deconnexion socket: ${label} (${reason})`);
       matchmaking.leaveSocket(socket.id);
 
+      if (socket.data.account) {
+        const wentOffline = presence.remove(socket.data.account.id, socket.id);
+        if (wentOffline) {
+          notifyFriendsPresence(socket.data.account.id, false);
+        }
+      }
+
       for (const gameId of socket.data.gameIds) {
         const descriptor = gameService.playerDescriptor(gameId, socket.data.identity);
         if (descriptor) {
@@ -226,6 +253,10 @@ export function createRealtime({ httpServer, config, users, logger, gameService,
 
   gameService.setEmitter((gameId, event, payload) => {
     io.to(`game:${gameId}`).emit(event, payload);
+  });
+
+  notifications.setEmitter((userId, event, payload) => {
+    io.to(`user:${userId}`).emit(event, payload);
   });
 
   if (matchmaking) {

@@ -1123,6 +1123,24 @@ export class GameService {
     return this.roomPublic(room, identity);
   }
 
+  cancelCustomRoom(code, identity) {
+    const room = this.rooms.get(this.normalizeRoomCode(code));
+    if (!room) return false;
+    if (!this.identityMatches(room.creator, identity)) {
+      throw new ForbiddenError('Seul le createur peut annuler cette salle.');
+    }
+    if (room.status !== 'waiting') return false;
+
+    if (room.timer) {
+      clearTimeout(room.timer);
+      room.timer = null;
+    }
+    room.status = 'cancelled';
+    this.rooms.delete(room.code);
+    this.logger.info(`Salle personnalisee annulee: ${room.code}`);
+    return true;
+  }
+
   updateCustomRoom(code, identity, patch = {}) {
     const room = this.findRoom(code);
     if (!this.identityMatches(room.creator, identity)) {

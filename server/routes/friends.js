@@ -1,0 +1,167 @@
+import { Router } from 'express';
+import { requireUser } from '../auth/middleware.js';
+import { AppError, ConflictError, NotFoundError } from '../utils/errors.js';
+import { createRateLimiter } from '../utils/rate-limit.js';
+
+const SEARCH_PATTERN = /^[A-Za-z0-9_-]{2,20}$/;
+
+function readObjectBody(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new AppError('Requete invalide.', { status: 400, code: 'invalid_body' });
+  }
+  return body;
+}
+
+export function createFriendsRouter({ users, friends, presence, notifications, logger }) {
+  const router = Router();
+  const searchLimiter = createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 120,
+    message: 'Trop de recherches. Patientez un instant.',
+    logger
+  });
+  const requestLimiter = createRateLimiter({
+    windowMs: 10 * 60 * 1000,
+    max: 40,
+    message: 'Trop de demandes. Reessayez plus tard.',
+    logger
+  });
+
+  const publicPlayer = (user) => ({
+    id: user.id,
+    username: user.username,
+    elo: user.elo,
+    online: presence.isOnline(user.id)
+  });
+
+  router.use((req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
+  router.get('/', requireUser, (req, res) => {
+    const list = friends.list(req.user.id).map((friend) => ({
+      ...publicPlayer(friend),
+      friendsSince: friend.friendsSince
+    }));
+    res.json({ friends: list });
+  });
+
+  router.get('/requests', requireUser, (req, res) => {
+    res.json({
+      incoming: friends.incoming(req.user.id).map((request) => ({
+        id: request.id,
+        createdAt: request.createdAt,
+        user: publicPlayer(request.user)
+      })),
+      outgoing: friends.outgoing(req.user.id).map((request) => ({
+        id: request.id,
+        createdAt: request.createdAt,
+        user: publicPlayer(request.user)
+      }))
+    });
+  });
+
+  router.get('/search', requireUser, searchLimiter, (req, res) => {
+    const query = String(req.query.q ?? '').trim();
+    if (!SEARCH_PATTERN.test(query)) {
+      throw new AppError('Recherche invalide: 2 caracteres minimum.', {
+        status: 400,
+        code: 'invalid_search'
+      });
+    }
+
+    const results = users.search(query, { excludeId: req.user.id, limit: 10 }).map((user) => ({
+      ...publicPlayer(user),
+      relation: friends.relationBetween(req.user.id, user.id)
+    }));
+
+    res.json({ results });
+  });
+
+  router.post('/requests', requireUser, requestLimiter, (req, res) => {
+    const body = readObjectBody(req.body);
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    if (!username) {
+      throw new AppError('Pseudo manquant.', { status: 400, code: 'invalid_username' });
+    }
+
+    const target = users.findByUsername(username);
+    if (!target) throw new NotFoundError('Joueur introuvable.');
+    if (target.id === req.user.id) {
+      throw new ConflictError('Vous ne pouvez pas vous ajouter vous-meme.');
+    }
+
+    const result = friends.sendRequest(req.user.id, target.id);
+    const requester = publicPlayer(req.user);
+    const targetPublic = publicPlayer(target);
+
+    if (result.status === 'friends') {
+      throw new ConflictError('Vous etes deja amis.');
+    }
+
+    if (result.status === 'pending_out') {
+      if (result.created) {
+        notifications.toUser(target.id, 'friend:request', {
+          id: result.requestId,
+          from: requester,
+          createdAt: new Date().toISOString()
+        });
+        logger.info(`Demande d ami envoyee: ${req.user.username} -> ${target.username}`);
+      }
+      res.status(201).json({ status: 'pending', requestId: result.requestId });
+      return;
+    }
+
+    if (result.status === 'accepted') {
+      notifications.toUser(target.id, 'friend:accepted', { friend: requester });
+      notifications.toUser(req.user.id, 'friend:accepted', { friend: targetPublic });
+      logger.info(`Demande croisee acceptee: ${req.user.username} et ${target.username}`);
+      res.json({ status: 'accepted', friend: targetPublic });
+      return;
+    }
+
+    throw new ConflictError('Demande impossible.');
+  });
+
+  router.post('/requests/:id/accept', requireUser, (req, res) => {
+    const requestId = Number(req.params.id);
+    const request = friends.accept(requestId, req.user.id);
+    if (!request) throw new NotFoundError('Demande introuvable.');
+
+    const requester = users.findById(request.from_user_id);
+    if (!requester) throw new NotFoundError('Joueur introuvable.');
+
+    notifications.toUser(requester.id, 'friend:accepted', {
+      friend: publicPlayer(req.user)
+    });
+    logger.info(`Demande d ami acceptee par ${req.user.username}`);
+    res.json({ friend: publicPlayer(requester) });
+  });
+
+  router.post('/requests/:id/decline', requireUser, (req, res) => {
+    const requestId = Number(req.params.id);
+    const request = friends.decline(requestId, req.user.id);
+    if (!request) throw new NotFoundError('Demande introuvable.');
+
+    notifications.toUser(request.from_user_id, 'friend:refused', {
+      user: publicPlayer(req.user)
+    });
+    logger.info(`Demande d ami refusee par ${req.user.username}`);
+    res.status(204).end();
+  });
+
+  router.delete('/:userId', requireUser, (req, res) => {
+    const otherId = Number(req.params.userId);
+    const removed = friends.removeFriend(req.user.id, otherId);
+    if (!removed) throw new NotFoundError('Amitie introuvable.');
+
+    notifications.toUser(otherId, 'friend:removed', {
+      user: publicPlayer(req.user)
+    });
+    logger.info(`Amitie retiree: ${req.user.username} et ${otherId}`);
+    res.status(204).end();
+  });
+
+  return router;
+}

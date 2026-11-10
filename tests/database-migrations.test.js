@@ -29,9 +29,14 @@ test('applique la migration utilisateurs et reste idempotent', () => {
 
   try {
     const first = openDatabase({ config, logger: silentLogger() });
-    assert.equal(first.pragma('user_version', { simple: true }), 2);
+    assert.equal(first.pragma('user_version', { simple: true }), 3);
     assert.ok(
       first.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'games'").get()
+    );
+    assert.ok(
+      first
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'friend_requests'")
+        .get()
     );
 
     const users = createUsersRepository(first);
@@ -44,7 +49,7 @@ test('applique la migration utilisateurs et reste idempotent', () => {
     first.close();
 
     const second = openDatabase({ config, logger: silentLogger() });
-    assert.equal(second.pragma('user_version', { simple: true }), 2);
+    assert.equal(second.pragma('user_version', { simple: true }), 3);
     assert.equal(second.prepare('SELECT COUNT(*) AS total FROM users').get().total, 1);
     second.close();
 

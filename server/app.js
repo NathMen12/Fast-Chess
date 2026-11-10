@@ -7,6 +7,8 @@ import { createIdentityMiddleware, requirePageUser } from './auth/middleware.js'
 import { createAuthRouter } from './routes/auth.js';
 import { createUsersRouter } from './routes/users.js';
 import { createGamesRouter } from './routes/games.js';
+import { createFriendsRouter } from './routes/friends.js';
+import { createInvitesRouter } from './routes/invites.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(here, '..');
@@ -17,11 +19,24 @@ function page(name) {
   return path.join(publicDir, name);
 }
 
-export function createApp({ config, logger, users, gameService }) {
+export function createApp({
+  config,
+  logger,
+  users,
+  gameService,
+  friends,
+  presence,
+  notifications,
+  inviteService
+}) {
   if (!config) throw new Error('createApp: configuration manquante.');
   if (!logger) throw new Error('createApp: logger manquant.');
   if (!users) throw new Error('createApp: depot utilisateurs manquant.');
   if (!gameService) throw new Error('createApp: service de jeu manquant.');
+  if (!friends) throw new Error('createApp: depot amis manquant.');
+  if (!presence) throw new Error('createApp: service de presence manquant.');
+  if (!notifications) throw new Error('createApp: service de notifications manquant.');
+  if (!inviteService) throw new Error('createApp: service d invitations manquant.');
 
   const app = express();
 
@@ -115,6 +130,11 @@ export function createApp({ config, logger, users, gameService }) {
   app.use('/api/auth', createAuthRouter({ config, users, logger }));
   app.use('/api/users', createUsersRouter({ users }));
   app.use('/api', createGamesRouter({ config, gameService, logger }));
+  app.use(
+    '/api/friends',
+    createFriendsRouter({ users, friends, presence, notifications, logger })
+  );
+  app.use('/api/invites', createInvitesRouter({ inviteService, logger }));
 
   app.get('/login', (req, res) => {
     if (req.user) {
@@ -145,6 +165,11 @@ export function createApp({ config, logger, users, gameService }) {
   app.get('/ranked', requirePageUser, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('ranked.html'));
+  });
+
+  app.get('/friends', requirePageUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('friends.html'));
   });
 
   app.get('/custom', (req, res) => {

@@ -1,3 +1,4 @@
+import { io } from '/socket.io/socket.io.esm.min.js';
 import { api } from './api.js';
 
 function element(tag, className, text) {
@@ -55,10 +56,138 @@ export async function initHeader() {
 
   try {
     const session = await api('/api/auth/me');
-    if (session?.user) renderUser(slot, session.user);
-    else renderGuest(slot);
+    if (session?.user) {
+      renderUser(slot, session.user);
+      ensureFriendsLink(true);
+      initSocial();
+    } else {
+      renderGuest(slot);
+      ensureFriendsLink(false);
+    }
   } catch {
     renderGuest(slot);
+    ensureFriendsLink(false);
+  }
+}
+
+function ensureFriendsLink(loggedIn) {
+  const list = document.querySelector('.site-nav__list');
+  if (!list) return;
+
+  const existing = list.querySelector('.nav-friends');
+  if (!loggedIn) {
+    existing?.remove();
+    return;
+  }
+  if (existing) return;
+
+  const item = document.createElement('li');
+  item.className = 'nav-friends';
+  const link = element('a', '', 'Amis');
+  link.href = '/friends';
+  if (window.location.pathname === '/friends') link.setAttribute('aria-current', 'page');
+  item.append(link);
+  list.append(item);
+}
+
+let socialSocket = null;
+let socialStarted = false;
+const inviteQueue = [];
+let inviteDialogOpen = false;
+
+function dispatchSocial(name, detail) {
+  document.dispatchEvent(new CustomEvent(name, { detail }));
+}
+
+function initSocial() {
+  if (socialStarted) return;
+  socialStarted = true;
+
+  socialSocket = io({ withCredentials: true });
+
+  socialSocket.on('friend:request', (payload) => {
+    showToast(`Nouvelle demande d'ami de ${payload.from?.username ?? 'un joueur'}.`);
+    dispatchSocial('social:update');
+  });
+
+  socialSocket.on('friend:accepted', (payload) => {
+    showToast(`Vous êtes maintenant ami avec ${payload.friend?.username ?? 'un joueur'}.`, 'success');
+    dispatchSocial('social:update');
+  });
+
+  socialSocket.on('friend:refused', () => {
+    showToast('Votre demande d’ami a été refusée.');
+    dispatchSocial('social:update');
+  });
+
+  socialSocket.on('friend:removed', () => {
+    showToast('Un joueur vous a retiré de ses amis.');
+    dispatchSocial('social:update');
+  });
+
+  socialSocket.on('friend:presence', (payload) => {
+    dispatchSocial('friend:presence', payload);
+  });
+
+  socialSocket.on('invite:received', (invite) => {
+    inviteQueue.push(invite);
+    void showNextInvite();
+  });
+
+  socialSocket.on('invite:expired', () => {
+    showToast('Une invitation a expiré.');
+  });
+
+  socialSocket.on('invite:resolved', (payload) => {
+    if (payload.status === 'accepted' && payload.url) {
+      window.location.assign(payload.url);
+      return;
+    }
+    if (payload.status === 'declined') {
+      showToast('Invitation refusée.');
+    } else if (payload.status === 'expired') {
+      showToast('Invitation expirée.');
+    } else if (payload.status === 'failed') {
+      showToast(payload.message ?? "L'invitation n'a pas pu aboutir.", 'error');
+    }
+    dispatchSocial('social:update');
+  });
+}
+
+async function showNextInvite() {
+  if (inviteDialogOpen) return;
+  const invite = inviteQueue.shift();
+  if (!invite) return;
+
+  inviteDialogOpen = true;
+  const modeLabel =
+    invite.mode === 'custom' ? 'une partie personnalisée' : "une partie d'entraînement";
+
+  const accepted = await confirmAction({
+    title: `Invitation de ${invite.from?.username ?? 'un joueur'}`,
+    message: `${invite.from?.username ?? 'Ce joueur'} vous invite à ${modeLabel}.`,
+    confirmLabel: 'Accepter',
+    cancelLabel: 'Refuser'
+  });
+
+  try {
+    if (accepted) {
+      const response = await api(`/api/invites/${encodeURIComponent(invite.id)}/accept`, {
+        method: 'POST'
+      });
+      if (response?.url) {
+        window.location.assign(response.url);
+      }
+    } else {
+      await api(`/api/invites/${encodeURIComponent(invite.id)}/decline`, {
+        method: 'POST'
+      });
+    }
+  } catch (error) {
+    showToast(error.message, 'error');
+  } finally {
+    inviteDialogOpen = false;
+    void showNextInvite();
   }
 }
 
@@ -204,6 +333,48 @@ export function textPrompt({
     dialog.showModal();
     input.focus();
     input.select();
+  });
+}
+
+export function choiceAction({
+  title = 'Choix',
+  message = '',
+  choices = [],
+  cancelLabel = 'Annuler'
+} = {}) {
+  return new Promise((resolve) => {
+    const dialog = element('dialog', 'modal');
+    const panel = element('div', 'modal__panel');
+    const heading = element('h2', 'modal__title', title);
+    const text = element('p', 'modal__text', message);
+    const actions = element('div', 'modal__actions');
+
+    for (const choice of choices) {
+      const variant = choice.variant === 'primary' ? 'button' : 'button button--ghost';
+      const button = element('button', variant, choice.label);
+      button.type = 'button';
+      button.addEventListener('click', () => closeAndResolve(dialog, resolve, choice.value));
+      actions.append(button);
+    }
+
+    const cancel = element('button', 'button button--ghost', cancelLabel);
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => closeAndResolve(dialog, resolve, null));
+    actions.append(cancel);
+
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeAndResolve(dialog, resolve, null);
+    });
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) closeAndResolve(dialog, resolve, null);
+    });
+
+    panel.append(heading, text, actions);
+    dialog.append(panel);
+    document.body.append(dialog);
+    dialog.showModal();
+    actions.querySelector('button')?.focus();
   });
 }
 

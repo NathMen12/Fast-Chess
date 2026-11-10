@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Amis - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/friends.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <header class="training-header">
+        <div>
+          <span class="hero__eyebrow">Amis</span>
+          <h1>Votre cercle de jeu</h1>
+          <p>
+            Ajoutez des joueurs, suivez leur présence et invitez-les directement à une
+            partie personnalisée ou d'entraînement.
+          </p>
+        </div>
+        <a class="button button--ghost" href="/profile">Mon profil</a>
+      </header>
+
+      <p id="friends-message" class="form-message" role="alert" tabindex="-1" hidden></p>
+
+      <div class="friends-grid">
+        <section class="card friends-card" aria-labelledby="search-title">
+          <h2 id="search-title">Rechercher un joueur</h2>
+          <form id="search-form" class="friends-search" novalidate>
+            <div class="field">
+              <label for="search-input">Pseudo</label>
+              <input
+                id="search-input"
+                name="search"
+                type="search"
+                autocomplete="off"
+                spellcheck="false"
+                minlength="2"
+                maxlength="20"
+                placeholder="Deux caractères minimum"
+                required
+              >
+            </div>
+            <button class="button" type="submit" id="search-submit">Rechercher</button>
+          </form>
+          <div id="search-results" class="search-results" aria-live="polite">
+            <p class="friends-empty">Saisissez un pseudo pour trouver un joueur.</p>
+          </div>
+        </section>
+
+        <section class="card friends-card" aria-labelledby="requests-title">
+          <div class="section-heading">
+            <h2 id="requests-title">Demandes</h2>
+            <button class="button button--ghost button--small" type="button" id="refresh-friends">
+              Rafraîchir
+            </button>
+          </div>
+          <div id="friend-requests" aria-live="polite">
+            <p class="friends-empty">Chargement des demandes...</p>
+          </div>
+        </section>
+      </div>
+
+      <section class="card friends-card friends-list-card" aria-labelledby="friends-title">
+        <div class="section-heading">
+          <h2 id="friends-title">Mes amis</h2>
+          <span class="badge" id="friends-count">0</span>
+        </div>
+        <div id="friends-list" aria-live="polite">
+          <p class="friends-empty">Chargement de vos amis...</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Plateforme d'échecs en ligne</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/friends.js"></script>
+</body>
+</html>
