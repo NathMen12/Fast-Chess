@@ -54,6 +54,8 @@ export async function initHeader() {
   const slot = document.getElementById('account-slot');
   if (!slot) return;
 
+  initMobileMenu();
+
   try {
     const session = await api('/api/auth/me');
     if (session?.user) {
@@ -68,6 +70,55 @@ export async function initHeader() {
     renderGuest(slot);
     ensureFriendsLink(false);
   }
+}
+
+function initMobileMenu() {
+  const inner = document.querySelector('.site-header__inner');
+  const nav = document.querySelector('.site-nav');
+  if (!inner || !nav || inner.querySelector('.nav-toggle')) return;
+
+  nav.id = 'site-navigation';
+
+  const toggle = element('button', 'nav-toggle');
+  toggle.type = 'button';
+  toggle.setAttribute('aria-controls', 'site-navigation');
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-label', 'Ouvrir le menu');
+
+  for (let index = 0; index < 3; index += 1) {
+    toggle.append(element('span', 'nav-toggle__bar'));
+  }
+
+  inner.append(toggle);
+
+  const setOpen = (open) => {
+    const value = Boolean(open);
+    nav.classList.toggle('is-open', value);
+    toggle.setAttribute('aria-expanded', String(value));
+    toggle.setAttribute('aria-label', value ? 'Fermer le menu' : 'Ouvrir le menu');
+  };
+
+  toggle.addEventListener('click', () => {
+    setOpen(toggle.getAttribute('aria-expanded') !== 'true');
+  });
+
+  nav.addEventListener('click', (event) => {
+    if (event.target.closest('a')) setOpen(false);
+  });
+
+  document.addEventListener('click', (event) => {
+    if (toggle.getAttribute('aria-expanded') !== 'true') return;
+    if (nav.contains(event.target) || toggle.contains(event.target)) return;
+    setOpen(false);
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setOpen(false);
+  });
+
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 900) setOpen(false);
+  });
 }
 
 function ensureFriendsLink(loggedIn) {

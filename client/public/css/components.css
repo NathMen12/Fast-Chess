@@ -91,3 +91,7 @@
     bottom: 16px;
   }
 }
+.toast-region {
+  right: max(20px, env(safe-area-inset-right, 0px));
+  bottom: max(20px, env(safe-area-inset-bottom, 0px));
+}

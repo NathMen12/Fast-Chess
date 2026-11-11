@@ -523,3 +523,26 @@
     animation: none;
   }
 }
+
+.game-intro {
+  padding-top: max(var(--space-5), env(safe-area-inset-top, 0px));
+  padding-bottom: max(var(--space-5), env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 520px) {
+  .player-strip {
+    flex-wrap: wrap;
+  }
+
+  .player-strip__identity {
+    flex: 1 1 10rem;
+  }
+
+  .player-strip__right {
+    margin-left: auto;
+  }
+
+  .game-actions .button {
+    width: 100%;
+  }
+}

@@ -139,6 +139,20 @@ n'est modifié.
 - Abandon avec confirmation. Une déconnexion laisse 30 secondes de reconnexion; au-delà,
   forfait automatique. Si les deux joueurs sont déconnectés, la partie est annulée.
 
+## Affichage et adaptation mobile
+
+- L'échiquier est dimensionné en unités relatives (`svh`, `svmin`, `rem`, pourcentages) et
+  occupe le plus grand carré disponible sans taille fixe en pixels.
+- Les pièces sont rendues dans un conteneur de case avec une image mise à l'échelle 1.08 :
+  le contenu visible occupe environ 86 à 90% de la case selon la pièce.
+- Les douze images sont préchargées et les pièces sont mises à jour de manière incrémentale :
+  aucun re-rendu complet de l'échiquier à chaque coup, les nœuds DOM sont réutilisés.
+- L'échiquier utilise `touch-action: none` pour autoriser le glisser tactile et supprimer le
+  zoom involontaire au double tap; le reste de l'interface utilise `touch-action: manipulation`.
+- Toutes les pages sont utilisables à partir de 360 px de large. Un menu compact remplace la
+  navigation classique sous 900 px, avec des cibles tactiles d'au moins 44 px.
+- Les zones sûres (`safe-area-inset`) sont prises en charge sur les appareils à encoche.
+
 ## Classement ELO
 
 - Classement initial : 1200.
