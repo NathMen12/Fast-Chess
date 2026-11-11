@@ -60,15 +60,15 @@ export async function initHeader() {
     const session = await api('/api/auth/me');
     if (session?.user) {
       renderUser(slot, session.user);
-      ensureAuthLinks(true);
+      ensureNavLinks(true);
       initSocial();
     } else {
       renderGuest(slot);
-      ensureAuthLinks(false);
+      ensureNavLinks(false);
     }
   } catch {
     renderGuest(slot);
-    ensureAuthLinks(false);
+    ensureNavLinks(false);
   }
 }
 
@@ -121,19 +121,30 @@ function initMobileMenu() {
   });
 }
 
-function ensureAuthLinks(loggedIn) {
+function ensureNavLinks(loggedIn) {
   const list = document.querySelector('.site-nav__list');
   if (!list) return;
 
   const links = [
-    { className: 'nav-friends', href: '/friends', label: 'Amis' },
-    { className: 'nav-settings', href: '/settings', label: 'Paramètres' }
+    {
+      className: 'nav-leaderboard',
+      href: '/leaderboard',
+      label: 'Classement',
+      authOnly: false
+    },
+    { className: 'nav-friends', href: '/friends', label: 'Amis', authOnly: true },
+    {
+      className: 'nav-settings',
+      href: '/settings',
+      label: 'Paramètres',
+      authOnly: true
+    }
   ];
 
   for (const definition of links) {
     const existing = list.querySelector(`.${definition.className}`);
 
-    if (!loggedIn) {
+    if (definition.authOnly && !loggedIn) {
       existing?.remove();
       continue;
     }

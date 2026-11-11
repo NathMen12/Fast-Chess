@@ -10,6 +10,8 @@ import { createGamesRouter } from './routes/games.js';
 import { createFriendsRouter } from './routes/friends.js';
 import { createInvitesRouter } from './routes/invites.js';
 import { createAccountRouter } from './routes/account.js';
+import { createLeaderboardRouter } from './routes/leaderboard.js';
+import { createPlayersRouter } from './routes/players.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(here, '..');
@@ -29,7 +31,8 @@ export function createApp({
   presence,
   notifications,
   inviteService,
-  accountService
+  accountService,
+  leaderboard
 }) {
   if (!config) throw new Error('createApp: configuration manquante.');
   if (!logger) throw new Error('createApp: logger manquant.');
@@ -40,6 +43,7 @@ export function createApp({
   if (!notifications) throw new Error('createApp: service de notifications manquant.');
   if (!inviteService) throw new Error("createApp: service d'invitations manquant.");
   if (!accountService) throw new Error('createApp: service de compte manquant.');
+  if (!leaderboard) throw new Error('createApp: depot de classement manquant.');
 
   const app = express();
 
@@ -139,6 +143,8 @@ export function createApp({
   );
   app.use('/api/invites', createInvitesRouter({ inviteService, logger }));
   app.use('/api/account', createAccountRouter({ config, users, logger, accountService }));
+  app.use('/api/leaderboard', createLeaderboardRouter({ leaderboard }));
+  app.use('/api/players', createPlayersRouter({ users, leaderboard }));
 
   app.get('/login', (req, res) => {
     if (req.user) {
@@ -189,6 +195,20 @@ export function createApp({
   app.get('/settings', requirePageUser, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('settings.html'));
+  });
+
+  app.get('/leaderboard', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('leaderboard.html'));
+  });
+
+  app.get('/classement', (req, res) => {
+    res.redirect(302, '/leaderboard');
+  });
+
+  app.get('/players/:handle', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('player.html'));
   });
 
   app.get('/custom', (req, res) => {

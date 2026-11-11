@@ -1,6 +1,7 @@
 import { createUsersRepository } from './db/users.js';
 import { createGamesRepository } from './db/games.js';
 import { createFriendsRepository } from './db/friends.js';
+import { createLeaderboardRepository } from './db/leaderboard.js';
 import { createBotPool } from './bots/pool.js';
 import { GameService } from './game/game-service.js';
 import { Matchmaking } from './game/matchmaking.js';
@@ -13,6 +14,7 @@ export function createServices({ config, db, logger }) {
   const users = createUsersRepository(db);
   const games = createGamesRepository(db);
   const friends = createFriendsRepository(db);
+  const leaderboard = createLeaderboardRepository(db);
   const presence = new Presence();
   const notifications = new NotificationHub();
   const botPool = createBotPool({ size: config.bots.workers, logger });
@@ -59,6 +61,7 @@ export function createServices({ config, db, logger }) {
     matchmaking,
     inviteService,
     accountService,
+    leaderboard,
     async shutdown() {
       matchmaking.close();
       inviteService.close();

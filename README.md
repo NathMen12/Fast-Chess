@@ -197,6 +197,17 @@ n'est modifié.
   variations dans l'historique.
 - Fin de partie par échec et mat, pat, nulle, abandon, temps écoulé ou déconnexion prolongée.
 
+### Classement mondial
+
+- `/leaderboard` affiche les 100 meilleurs joueurs par ELO avec leur rang, `@handle`, ELO,
+  victoires, nulles, défaites et taux de victoire.
+- La recherche filtre par nom affiché ou handle. Une carte rappelle la position du joueur
+  connecté, même hors du top 100, avec un lien vers son profil.
+- `/players/:handle` est un profil public : rang mondial, statistiques des parties classées et
+  dix dernières parties classées avec adversaire, couleur, score et variation ELO.
+- Les statistiques ne prennent en compte que les parties classées terminées et appliquées à
+  l'ELO. Les API associées sont `GET /api/leaderboard?q=` et `GET /api/players/:handle`.
+
 ## Bots
 
 - `Apprenti` : style aléatoire, découverte de l'échiquier.

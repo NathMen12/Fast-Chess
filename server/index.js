@@ -33,7 +33,8 @@ const app = createApp({
   presence: services.presence,
   notifications: services.notifications,
   inviteService: services.inviteService,
-  accountService: services.accountService
+  accountService: services.accountService,
+  leaderboard: services.leaderboard
 });
 const server = http.createServer(app);
 const realtime = createRealtime({

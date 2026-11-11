@@ -1,0 +1,248 @@
+.leaderboard-header {
+  align-items: flex-end;
+}
+
+.leaderboard-total {
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.leaderboard-me {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.leaderboard-me__label {
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.leaderboard-me__rank {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.leaderboard-me__identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.leaderboard-me__identity strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaderboard-me__stats {
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+.leaderboard-me__text {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.leaderboard-panel {
+  padding: var(--space-4);
+}
+
+.leaderboard-toolbar {
+  margin-bottom: var(--space-3);
+}
+
+.leaderboard-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.leaderboard-search input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.leaderboard-search input:focus-visible {
+  outline: 2px solid var(--sage-strong);
+  outline-offset: 2px;
+}
+
+.leaderboard-table {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.leaderboard-row {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) 5.5rem 8.5rem 5.5rem;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0.7rem var(--space-3);
+  border-top: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+
+.leaderboard-list .leaderboard-row:first-child {
+  border-top: 0;
+}
+
+.leaderboard-row--head {
+  border-top: 0;
+  background: var(--paper);
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+a.leaderboard-row:hover {
+  background: var(--paper);
+}
+
+a.leaderboard-row:focus-visible {
+  outline: 2px solid var(--sage-strong);
+  outline-offset: -2px;
+}
+
+a.leaderboard-row.is-me {
+  background: var(--sage-soft);
+}
+
+.leaderboard-rank {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.leaderboard-rank[data-rank="1"] {
+  color: #9a6b16;
+}
+
+.leaderboard-rank[data-rank="2"] {
+  color: #68707c;
+}
+
+.leaderboard-rank[data-rank="3"] {
+  color: #8a5a3b;
+}
+
+.leaderboard-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.leaderboard-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--sage-soft);
+  color: var(--sage-strong);
+  font-weight: 700;
+}
+
+.leaderboard-names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.leaderboard-name,
+.leaderboard-handle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaderboard-name {
+  font-weight: 600;
+}
+
+.leaderboard-handle {
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+}
+
+.leaderboard-elo {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-record,
+.leaderboard-rate {
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-empty {
+  margin: 0;
+  padding: var(--space-5);
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .leaderboard-header {
+    align-items: flex-start;
+  }
+
+  .leaderboard-me {
+    padding: var(--space-4);
+  }
+
+  .leaderboard-row {
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    padding: 0.65rem var(--space-2);
+  }
+
+  .leaderboard-row--head {
+    display: none;
+  }
+
+  .leaderboard-record,
+  .leaderboard-rate {
+    display: none;
+  }
+
+  .leaderboard-elo {
+    font-size: 0.95rem;
+  }
+
+  .leaderboard-avatar {
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+}

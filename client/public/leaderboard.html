@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Classement mondial - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/leaderboard.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <header class="page-header leaderboard-header">
+        <div>
+          <span class="hero__eyebrow">Classement</span>
+          <h1>Classement mondial</h1>
+          <p>Les joueurs sont classés par ELO. Seules les parties classées terminées comptent.</p>
+        </div>
+        <span class="leaderboard-total" id="leaderboard-total">-</span>
+      </header>
+
+      <section class="card leaderboard-me" id="leaderboard-me" aria-live="polite">
+        <p class="hint">Chargement de votre position...</p>
+      </section>
+
+      <section class="card leaderboard-panel" aria-labelledby="leaderboard-list-title">
+        <div class="leaderboard-toolbar">
+          <h2 id="leaderboard-list-title" class="visually-hidden">Joueurs classés</h2>
+          <form class="leaderboard-search" id="leaderboard-search" role="search" novalidate>
+            <label class="visually-hidden" for="leaderboard-query">
+              Rechercher un joueur
+            </label>
+            <input
+              id="leaderboard-query"
+              name="q"
+              type="search"
+              placeholder="Rechercher un nom ou @handle"
+              autocomplete="off"
+              maxlength="30"
+            >
+            <button class="button" type="submit">Rechercher</button>
+            <button class="button button--ghost" type="button" id="leaderboard-clear" hidden>
+              Effacer
+            </button>
+          </form>
+          <p id="leaderboard-message" class="form-message" role="alert" tabindex="-1" hidden></p>
+        </div>
+
+        <div class="leaderboard-table">
+          <div class="leaderboard-row leaderboard-row--head" aria-hidden="true">
+            <span>Rang</span>
+            <span>Joueur</span>
+            <span>ELO</span>
+            <span>V / N / D</span>
+            <span>Victoires</span>
+          </div>
+          <div id="leaderboard-list" class="leaderboard-list"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Plateforme d'échecs en ligne</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/ui.js"></script>
+  <script type="module" src="/static/js/leaderboard.js"></script>
+</body>
+</html>
