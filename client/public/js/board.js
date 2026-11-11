@@ -197,16 +197,22 @@ export class Board {
     this.pieces = new Map();
 
     for (const piece of pieces) {
-      const image = createElement('img', 'board__piece');
+      const wrapper = createElement('div', 'board__piece');
+      wrapper.dataset.square = piece.square;
+      wrapper.dataset.color = piece.color;
+      wrapper.dataset.type = piece.type;
+      wrapper.style.transform = this.transformForSquare(piece.square);
+
+      const image = createElement('img', 'board__piece-img');
       image.src = pieceAsset(piece.color, piece.type);
       image.alt = pieceLabel(piece.color, piece.type);
       image.draggable = false;
-      image.dataset.square = piece.square;
-      image.dataset.color = piece.color;
-      image.dataset.type = piece.type;
-      image.style.transform = this.transformForSquare(piece.square);
-      fragment.append(image);
-      this.pieces.set(piece.square, { element: image, ...piece });
+      image.loading = 'eager';
+      image.decoding = 'async';
+      wrapper.append(image);
+
+      fragment.append(wrapper);
+      this.pieces.set(piece.square, { element: wrapper, image, ...piece });
     }
 
     this.piecesElement.replaceChildren(fragment);

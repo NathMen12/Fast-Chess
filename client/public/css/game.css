@@ -1,12 +1,16 @@
 .game-layout {
+  --side-width: clamp(17rem, 27vw, 23rem);
+  --board-chrome: clamp(7.5rem, 20svh, 10.5rem);
   display: grid;
-  grid-template-columns: minmax(0, 640px) minmax(300px, 360px);
+  grid-template-columns: minmax(0, 1fr) var(--side-width);
   gap: var(--space-6);
   align-items: start;
   justify-content: center;
 }
 
 .game-board-column {
+  width: min(100%, calc(100svh - var(--board-chrome)), 100svmin);
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -316,8 +320,12 @@
 @media (max-width: 1020px) {
   .game-layout {
     grid-template-columns: 1fr;
-    max-width: 680px;
+    max-inline-size: min(100%, 100svmin);
     margin-inline: auto;
+  }
+
+  .game-board-column {
+    width: 100%;
   }
 
   .game-side {
