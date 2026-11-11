@@ -20,8 +20,8 @@ function renderUser(slot, user) {
   const profile = element('a', 'account-link');
   profile.href = '/profile';
   profile.append(
-    element('span', 'account-name', user.username),
-    element('span', 'account-elo', `${user.elo} ELO`)
+    element('span', 'account-name', user.displayName),
+    element('span', 'account-elo', `@${user.handle} · ${user.elo} ELO`)
   );
 
   const logout = element('button', 'button button--ghost button--small', 'Déconnexion');
@@ -157,12 +157,15 @@ function initSocial() {
   socialSocket = io({ withCredentials: true });
 
   socialSocket.on('friend:request', (payload) => {
-    showToast(`Nouvelle demande d'ami de ${payload.from?.username ?? 'un joueur'}.`);
+    showToast(`Nouvelle demande d'ami de ${payload.from?.displayName ?? 'un joueur'}.`);
     dispatchSocial('social:update');
   });
 
   socialSocket.on('friend:accepted', (payload) => {
-    showToast(`Vous êtes maintenant ami avec ${payload.friend?.username ?? 'un joueur'}.`, 'success');
+    showToast(
+      `Vous êtes maintenant ami avec ${payload.friend?.displayName ?? 'un joueur'}.`,
+      'success'
+    );
     dispatchSocial('social:update');
   });
 
@@ -215,8 +218,8 @@ async function showNextInvite() {
     invite.mode === 'custom' ? 'une partie personnalisée' : "une partie d'entraînement";
 
   const accepted = await confirmAction({
-    title: `Invitation de ${invite.from?.username ?? 'un joueur'}`,
-    message: `${invite.from?.username ?? 'Ce joueur'} vous invite à ${modeLabel}.`,
+    title: `Invitation de ${invite.from?.displayName ?? 'un joueur'}`,
+    message: `${invite.from?.displayName ?? 'Ce joueur'} vous invite à ${modeLabel}.`,
     confirmLabel: 'Accepter',
     cancelLabel: 'Refuser'
   });

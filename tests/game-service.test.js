@@ -25,8 +25,8 @@ async function setup(t, overrides = {}) {
   const pool = createBotPool({ size: 1, logger });
   const service = new GameService({ config, logger, users, games, botPool: pool });
 
-  const alice = users.create({ username: 'Alice', passwordHash: 'hash', elo: 1200 });
-  const bob = users.create({ username: 'Bob', passwordHash: 'hash', elo: 1180 });
+  const alice = users.create({ handle: 'alice', displayName: 'Alice', passwordHash: 'hash', elo: 1200 });
+  const bob = users.create({ handle: 'bob', displayName: 'Bob', passwordHash: 'hash', elo: 1180 });
 
   t.after(async () => {
     await service.shutdown();

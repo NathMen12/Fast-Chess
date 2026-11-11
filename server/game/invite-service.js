@@ -21,7 +21,8 @@ export class InviteService {
       mode: invite.mode,
       from: {
         id: invite.fromUser.id,
-        username: invite.fromUser.username,
+        handle: invite.fromUser.handle,
+        displayName: invite.fromUser.displayName,
         elo: invite.fromUser.elo
       },
       expiresAt: invite.expiresAt
@@ -81,7 +82,7 @@ export class InviteService {
     this.invites.set(invite.id, invite);
     this.notifications.toUser(friend.id, 'invite:received', this.publicInvite(invite));
     this.logger.info(
-      `Invitation ${mode} envoyée de ${fromUser.username} a ${friend.username}`
+      `Invitation ${mode} envoyée de ${fromUser.displayName} (@${fromUser.handle}) a ${friend.displayName} (@${friend.handle})`
     );
 
     return {

@@ -2,7 +2,8 @@ function mapUser(row) {
   if (!row) return null;
   return {
     id: row.id,
-    username: row.username,
+    handle: row.username,
+    displayName: row.display_name ?? row.username,
     elo: row.elo,
     createdAt: row.created_at ?? row.user_created ?? null
   };
@@ -36,7 +37,7 @@ export function createFriendsRepository(db) {
        AND ((from_user_id = @a AND to_user_id = @b) OR (from_user_id = @b AND to_user_id = @a))`
   );
   const listFriends = db.prepare(
-    `SELECT u.id, u.username, u.elo, u.created_at,
+    `SELECT u.id, u.username, u.display_name, u.elo, u.created_at,
             fr.id AS request_id, fr.responded_at
      FROM friend_requests fr
      JOIN users u ON u.id = CASE
@@ -45,11 +46,11 @@ export function createFriendsRepository(db) {
      END
      WHERE fr.status = 'accepted'
        AND (fr.from_user_id = @userId OR fr.to_user_id = @userId)
-     ORDER BY u.username COLLATE NOCASE ASC`
+     ORDER BY u.display_name COLLATE NOCASE ASC, u.username ASC`
   );
   const listIncoming = db.prepare(
     `SELECT fr.id AS request_id, fr.created_at AS request_created_at,
-            u.id, u.username, u.elo, u.created_at
+            u.id, u.username, u.display_name, u.elo, u.created_at
      FROM friend_requests fr
      JOIN users u ON u.id = fr.from_user_id
      WHERE fr.to_user_id = ? AND fr.status = 'pending'
@@ -57,7 +58,7 @@ export function createFriendsRepository(db) {
   );
   const listOutgoing = db.prepare(
     `SELECT fr.id AS request_id, fr.created_at AS request_created_at,
-            u.id, u.username, u.elo, u.created_at
+            u.id, u.username, u.display_name, u.elo, u.created_at
      FROM friend_requests fr
      JOIN users u ON u.id = fr.to_user_id
      WHERE fr.from_user_id = ? AND fr.status = 'pending'

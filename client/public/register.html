@@ -40,21 +40,35 @@
 
         <form id="register-form" novalidate>
           <div class="field">
-            <label for="username">Pseudo</label>
+            <label for="display-name">Nom affiché</label>
             <input
-              id="username"
-              name="username"
+              id="display-name"
+              name="displayName"
+              type="text"
+              autocomplete="nickname"
+              maxlength="30"
+              required
+            >
+            <span class="hint">Visible en jeu, dans les amis et le classement. Modifiable une fois par mois.</span>
+          </div>
+
+          <div class="field">
+            <label for="handle">Identifiant</label>
+            <input
+              id="handle"
+              name="handle"
               type="text"
               autocomplete="username"
               autocapitalize="none"
               spellcheck="false"
               minlength="3"
               maxlength="20"
-              pattern="[A-Za-z0-9_\-]{3,20}"
-              title="3 à 20 caractères: lettres non accentuées, chiffres, tiret ou underscore."
+              pattern="[a-z0-9_\-]{3,20}"
+              title="3 à 20 caractères: lettres minuscules, chiffres, tiret ou underscore."
+              placeholder="@identifiant"
               required
             >
-            <span class="hint">3 à 20 caractères, sans espace ni accent.</span>
+            <span class="hint">Unique, affiché avec @, ne change plus. 3 à 20 caractères, sans espace ni accent.</span>
           </div>
 
           <div class="field">

@@ -14,7 +14,7 @@ async function register(server, username) {
   const jar = createCookieJar();
   const response = await request(server.baseUrl, '/api/auth/register', {
     method: 'POST',
-    body: { username, password: 'motdepasse123' },
+    body: { displayName: username, handle: username.toLowerCase(), password: 'motdepasse123' },
     jar
   });
   assert.equal(response.status, 201);
@@ -41,21 +41,22 @@ test('gere le cycle complet des amis et la presence temps reel', async (t) => {
   const search = await request(server.baseUrl, '/api/friends/search?q=Bo', { jar: alice.jar });
   assert.equal(search.status, 200);
   assert.equal(search.data.results.length, 1);
-  assert.equal(search.data.results[0].username, 'Bob');
+  assert.equal(search.data.results[0].displayName, 'Bob');
+  assert.equal(search.data.results[0].handle, 'bob');
   assert.equal(search.data.results[0].online, true);
   assert.equal(search.data.results[0].relation, 'none');
 
   const requestEvent = waitForSocketEvent(socketB, 'friend:request');
   const send = await request(server.baseUrl, '/api/friends/requests', {
     method: 'POST',
-    body: { username: 'Bob' },
+    body: { handle: 'bob' },
     jar: alice.jar
   });
   assert.equal(send.status, 201);
   assert.equal(send.data.status, 'pending');
 
   const incomingEvent = await requestEvent;
-  assert.equal(incomingEvent.from.username, 'Alice');
+  assert.equal(incomingEvent.from.displayName, 'Alice');
 
   const requests = await request(server.baseUrl, '/api/friends/requests', { jar: bob.jar });
   assert.equal(requests.data.incoming.length, 1);
@@ -68,12 +69,12 @@ test('gere le cycle complet des amis et la presence temps reel', async (t) => {
     { method: 'POST', jar: bob.jar }
   );
   assert.equal(accept.status, 200);
-  assert.equal(accept.data.friend.username, 'Alice');
+  assert.equal(accept.data.friend.displayName, 'Alice');
   const acceptedPayload = await acceptedEvent;
-  assert.equal(acceptedPayload.friend.username, 'Bob');
+  assert.equal(acceptedPayload.friend.displayName, 'Bob');
 
   const bobFriends = await request(server.baseUrl, '/api/friends', { jar: bob.jar });
-  assert.equal(bobFriends.data.friends[0].username, 'Alice');
+  assert.equal(bobFriends.data.friends[0].displayName, 'Alice');
   assert.equal(bobFriends.data.friends[0].online, true);
 
   const relation = await request(server.baseUrl, '/api/friends/search?q=Ali', { jar: bob.jar });
@@ -81,7 +82,7 @@ test('gere le cycle complet des amis et la presence temps reel', async (t) => {
 
   const duplicate = await request(server.baseUrl, '/api/friends/requests', {
     method: 'POST',
-    body: { username: 'Bob' },
+    body: { handle: 'bob' },
     jar: alice.jar
   });
   assert.equal(duplicate.status, 409);
@@ -134,7 +135,7 @@ test('gere le cycle complet des amis et la presence temps reel', async (t) => {
   );
   const carolRequest = await request(server.baseUrl, '/api/friends/requests', {
     method: 'POST',
-    body: { username: 'Bob' },
+    body: { handle: 'bob' },
     jar: carol.jar
   });
   assert.equal(carolRequest.status, 201);
@@ -150,7 +151,7 @@ test('gere le cycle complet des amis et la presence temps reel', async (t) => {
 
   const selfRequest = await request(server.baseUrl, '/api/friends/requests', {
     method: 'POST',
-    body: { username: 'Alice' },
+    body: { handle: 'alice' },
     jar: alice.jar
   });
   assert.equal(selfRequest.status, 409);

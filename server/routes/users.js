@@ -1,11 +1,12 @@
 import { Router } from 'express';
+import { normalizeHandle } from '../auth/validation.js';
 import { NotFoundError } from '../utils/errors.js';
 
 export function createUsersRouter({ users }) {
   const router = Router();
 
-  router.get('/:username', (req, res) => {
-    const user = users.findByUsername(req.params.username);
+  router.get('/:handle', (req, res) => {
+    const user = users.findByHandle(normalizeHandle(req.params.handle));
     if (!user) {
       throw new NotFoundError('Joueur introuvable.');
     }

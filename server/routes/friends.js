@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { requireUser } from '../auth/middleware.js';
+import { validateHandle } from '../auth/validation.js';
 import { AppError, ConflictError, NotFoundError } from '../utils/errors.js';
 import { createRateLimiter } from '../utils/rate-limit.js';
 
-const SEARCH_PATTERN = /^[A-Za-z0-9_-]{2,20}$/;
+const SEARCH_PATTERN = /^[\p{L}\p{N} _'’@-]{2,30}$/u;
 
 function readObjectBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -29,7 +30,8 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
 
   const publicPlayer = (user) => ({
     id: user.id,
-    username: user.username,
+    handle: user.handle,
+    displayName: user.displayName,
     elo: user.elo,
     online: presence.isOnline(user.id)
   });
@@ -63,14 +65,15 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
   });
 
   router.get('/search', requireUser, searchLimiter, (req, res) => {
-    const query = String(req.query.q ?? '').trim();
-    if (!SEARCH_PATTERN.test(query)) {
-      throw new AppError('Recherche invalide: 2 caracteres minimum.', {
+    const rawQuery = String(req.query.q ?? '').trim();
+    if (!SEARCH_PATTERN.test(rawQuery)) {
+      throw new AppError('Recherche invalide: 2 caractères minimum.', {
         status: 400,
         code: 'invalid_search'
       });
     }
 
+    const query = rawQuery.replace(/^@/, '');
     const results = users.search(query, { excludeId: req.user.id, limit: 10 }).map((user) => ({
       ...publicPlayer(user),
       relation: friends.relationBetween(req.user.id, user.id)
@@ -81,12 +84,8 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
 
   router.post('/requests', requireUser, requestLimiter, (req, res) => {
     const body = readObjectBody(req.body);
-    const username = typeof body.username === 'string' ? body.username.trim() : '';
-    if (!username) {
-      throw new AppError('Pseudo manquant.', { status: 400, code: 'invalid_username' });
-    }
-
-    const target = users.findByUsername(username);
+    const handle = validateHandle(body.handle ?? body.username);
+    const target = users.findByHandle(handle);
     if (!target) throw new NotFoundError('Joueur introuvable.');
     if (target.id === req.user.id) {
       throw new ConflictError('Vous ne pouvez pas vous ajouter vous-même.');
@@ -97,7 +96,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     const targetPublic = publicPlayer(target);
 
     if (result.status === 'friends') {
-      throw new ConflictError('Vous etes déjà amis.');
+      throw new ConflictError('Vous êtes déjà amis.');
     }
 
     if (result.status === 'pending_out') {
@@ -107,7 +106,9 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
           from: requester,
           createdAt: new Date().toISOString()
         });
-        logger.info(`Demande d'ami envoyée: ${req.user.username} -> ${target.username}`);
+        logger.info(
+          `Demande d'ami envoyée: ${req.user.displayName} (@${req.user.handle}) -> ${target.displayName} (@${target.handle})`
+        );
       }
       res.status(201).json({ status: 'pending', requestId: result.requestId });
       return;
@@ -116,7 +117,9 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     if (result.status === 'accepted') {
       notifications.toUser(target.id, 'friend:accepted', { friend: requester });
       notifications.toUser(req.user.id, 'friend:accepted', { friend: targetPublic });
-      logger.info(`Demande croisee acceptée: ${req.user.username} et ${target.username}`);
+      logger.info(
+        `Demande croisée acceptée: ${req.user.displayName} et ${target.displayName}`
+      );
       res.json({ status: 'accepted', friend: targetPublic });
       return;
     }
@@ -135,7 +138,9 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     notifications.toUser(requester.id, 'friend:accepted', {
       friend: publicPlayer(req.user)
     });
-    logger.info(`Demande d'ami acceptée par ${req.user.username}`);
+    logger.info(
+      `Demande d'ami acceptée par ${req.user.displayName} (@${req.user.handle})`
+    );
     res.json({ friend: publicPlayer(requester) });
   });
 
@@ -147,19 +152,23 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     notifications.toUser(request.from_user_id, 'friend:refused', {
       user: publicPlayer(req.user)
     });
-    logger.info(`Demande d'ami refusée par ${req.user.username}`);
+    logger.info(
+      `Demande d'ami refusée par ${req.user.displayName} (@${req.user.handle})`
+    );
     res.status(204).end();
   });
 
   router.delete('/:userId', requireUser, (req, res) => {
     const otherId = Number(req.params.userId);
     const removed = friends.removeFriend(req.user.id, otherId);
-    if (!removed) throw new NotFoundError('Amitie introuvable.');
+    if (!removed) throw new NotFoundError('Amitié introuvable.');
 
     notifications.toUser(otherId, 'friend:removed', {
       user: publicPlayer(req.user)
     });
-    logger.info(`Amitie retiree: ${req.user.username} et ${otherId}`);
+    logger.info(
+      `Amitié retirée: ${req.user.displayName} (@${req.user.handle}) et ${otherId}`
+    );
     res.status(204).end();
   });
 

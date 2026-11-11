@@ -60,7 +60,8 @@ export class Matchmaking {
 
     const entry = {
       userId: user.id,
-      username: user.username,
+      handle: user.handle,
+      displayName: user.displayName,
       elo: user.elo,
       socketId,
       joinedAt: nowMs,
@@ -68,7 +69,7 @@ export class Matchmaking {
       lastStatusAt: 0
     };
     this.queues[mode].set(user.id, entry);
-    this.logger.info(`${user.username} rejoint la file ${mode}`);
+    this.logger.info(`${user.displayName} (@${user.handle}) rejoint la file ${mode}`);
     const status = this.statusFor(entry, nowMs);
     this.notify(user.id, 'queue:joined', status);
     return status;
@@ -120,7 +121,8 @@ export class Matchmaking {
           continue;
         }
         if (entry.mode === 'ranked') entry.elo = user.elo;
-        entry.username = user.username;
+        entry.displayName = user.displayName;
+        entry.handle = user.handle;
         entry.lastStatusAt = entry.lastStatusAt || 0;
       }
     }
@@ -180,8 +182,12 @@ export class Matchmaking {
 
       const result = this.gameService.createHumanGame({ mode, players: users });
       const opponentNames = {
-        [entries[0].userId]: entries[1].username,
-        [entries[1].userId]: entries[0].username
+        [entries[0].userId]: entries[1].displayName,
+        [entries[1].userId]: entries[0].displayName
+      };
+      const opponentHandles = {
+        [entries[0].userId]: entries[1].handle,
+        [entries[1].userId]: entries[0].handle
       };
       const opponentElos = {
         [entries[0].userId]: entries[1].elo,
@@ -196,13 +202,14 @@ export class Matchmaking {
           color: result.colors[entry.userId],
           opponent: {
             name: opponentNames[entry.userId],
+            handle: opponentHandles[entry.userId],
             elo: opponentElos[entry.userId]
           }
         });
       }
 
       this.logger.info(
-        `Match ${mode}: ${entries[0].username} contre ${entries[1].username} (${result.game.id})`
+        `Match ${mode}: ${entries[0].displayName} contre ${entries[1].displayName} (${result.game.id})`
       );
     } catch (error) {
       this.logger.error("Échec de création d'un match", error);

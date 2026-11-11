@@ -1,4 +1,4 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../server/config.js';
 import { openDatabase } from '../server/db/index.js';
@@ -12,9 +12,9 @@ function setup() {
   const users = createUsersRepository(db);
   const friends = createFriendsRepository(db);
 
-  const alice = users.create({ username: 'Alice', passwordHash: 'hash', elo: 1200 });
-  const bob = users.create({ username: 'Bob', passwordHash: 'hash', elo: 1200 });
-  const carol = users.create({ username: 'Carol', passwordHash: 'hash', elo: 1200 });
+  const alice = users.create({ handle: 'alice', displayName: 'Alice', passwordHash: 'hash', elo: 1200 });
+  const bob = users.create({ handle: 'bob', displayName: 'Bob', passwordHash: 'hash', elo: 1200 });
+  const carol = users.create({ handle: 'carol', displayName: 'Carol', passwordHash: 'hash', elo: 1200 });
 
   return { db, users, friends, alice, bob, carol };
 }
@@ -36,7 +36,7 @@ test('gere une demande, acceptation et suppression d ami', () => {
     assert.ok(accepted);
     assert.equal(friends.areFriends(alice.id, bob.id), true);
     assert.deepEqual(friends.friendIds(alice.id), [bob.id]);
-    assert.equal(friends.list(alice.id)[0].username, 'Bob');
+    assert.equal(friends.list(alice.id)[0].displayName, 'Bob');
     assert.equal(friends.incoming(bob.id).length, 0);
 
     assert.equal(friends.removeFriend(alice.id, bob.id), true);
@@ -91,13 +91,13 @@ test('recherche les joueurs par prefixe sans inclure soi-meme', () => {
   const { db, users, alice, bob, carol } = setup();
   try {
     const results = users.search('a', { excludeId: alice.id, limit: 10 });
-    assert.ok(results.some((user) => user.username === 'Bob') === false);
+    assert.ok(results.some((user) => user.displayName === 'Bob') === false);
     const all = users.search('b', { excludeId: alice.id, limit: 10 });
-    assert.deepEqual(all.map((user) => user.username), ['Bob']);
+    assert.deepEqual(all.map((user) => user.displayName), ['Bob']);
     assert.equal(all[0].passwordHash, undefined);
 
     const carolResults = users.search('car', { excludeId: alice.id, limit: 10 });
-    assert.deepEqual(carolResults.map((user) => user.username), ['Carol']);
+    assert.deepEqual(carolResults.map((user) => user.displayName), ['Carol']);
     assert.equal(users.search('z', { excludeId: alice.id }).length, 0);
   } finally {
     db.close();

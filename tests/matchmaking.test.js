@@ -60,7 +60,12 @@ function buildContext(t, overrides = {}) {
   t.after(() => matchmaking.close());
 
   function addUser(id, username, elo) {
-    const user = { id, username, elo };
+    const user = {
+      id,
+      handle: username.toLowerCase(),
+      displayName: username,
+      elo
+    };
     users.set(id, user);
     return user;
   }
@@ -137,7 +142,7 @@ test('ne duplique pas une entree et respecte l ordre d arrivee', (t) => {
 
   assert.equal(context.created.length, 1);
   assert.deepEqual(
-    context.created[0].players.map((player) => player.username),
+    context.created[0].players.map((player) => player.displayName),
     ['Alice', 'Bob']
   );
 });

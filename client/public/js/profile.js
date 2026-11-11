@@ -95,9 +95,9 @@ async function loadProfile() {
     }
 
     const user = session.user;
-    document.title = `${user.username} - Fast Chess`;
-    usernameElement.textContent = user.username;
-    metaElement.textContent = `Compte Fast Chess, ${user.elo} points ELO.`;
+    document.title = `${user.displayName} - Fast Chess`;
+    usernameElement.textContent = user.displayName;
+    metaElement.textContent = `@${user.handle} · Compte Fast Chess · ${user.elo} points ELO.`;
     eloElement.textContent = String(user.elo);
     sinceElement.textContent = formatDate(user.createdAt);
 

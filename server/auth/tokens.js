@@ -28,7 +28,11 @@ function verify(token, config) {
 }
 
 export function signUserToken(user, config) {
-  return sign({ type: 'user' }, config, String(user.id));
+  return sign(
+    { type: 'user', ver: Number.isInteger(user.sessionVersion) ? user.sessionVersion : 0 },
+    config,
+    String(user.id)
+  );
 }
 
 export function signGuestToken(guestId, config) {
@@ -40,7 +44,8 @@ export function verifyUserToken(token, config) {
   if (!payload || payload.type !== 'user') return null;
   const userId = Number(payload.sub);
   if (!Number.isInteger(userId) || userId <= 0) return null;
-  return { userId };
+  const sessionVersion = Number.isInteger(payload.ver) ? payload.ver : 0;
+  return { userId, sessionVersion };
 }
 
 export function verifyGuestToken(token, config) {

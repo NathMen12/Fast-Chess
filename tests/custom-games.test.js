@@ -21,7 +21,11 @@ async function register(server, username) {
   const jar = createCookieJar();
   const response = await request(server.baseUrl, '/api/auth/register', {
     method: 'POST',
-    body: { username, password: 'motdepasse123' },
+    body: {
+      displayName: username,
+      handle: username.toLowerCase(),
+      password: 'motdepasse123'
+    },
     jar
   });
   assert.equal(response.status, 201);

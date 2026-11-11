@@ -10,8 +10,11 @@ test('signe et verifie un jeton utilisateur', () => {
   const config = loadConfig(baseEnv());
   const token = signUserToken({ id: 42 }, config);
 
-  assert.deepEqual(verifyUserToken(token, config), { userId: 42 });
+  assert.deepEqual(verifyUserToken(token, config), { userId: 42, sessionVersion: 0 });
   assert.equal(verifyGuestToken(token, config), null);
+
+  const versioned = signUserToken({ id: 42, sessionVersion: 3 }, config);
+  assert.deepEqual(verifyUserToken(versioned, config), { userId: 42, sessionVersion: 3 });
 });
 
 test('signe et verifie un jeton invite', () => {

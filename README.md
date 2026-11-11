@@ -12,6 +12,7 @@ le matchmaking, le classement ELO, les comptes, les amis et les invitations.
 - [Configuration](#configuration)
 - [Lancement](#lancement)
 - [Modes de jeu](#modes-de-jeu)
+- [Comptes et identité](#comptes-et-identité)
 - [Déroulement d'une partie](#déroulement-dune-partie)
 - [Classement ELO](#classement-elo)
 - [Bots](#bots)
@@ -128,6 +129,27 @@ d'invitation. Il choisit la couleur, la cadence et peut charger une partie de bo
 terminée; sa couleur suit alors celle de la partie chargée. Les réglages sont modifiables
 tant que l'adversaire n'a pas rejoint. Un invité est affiché `Anonymous Player`. Aucun ELO
 n'est modifié.
+
+## Comptes et identité
+
+- Identifiant (`handle`) : unique, en minuscules, 3 à 20 caractères (`a-z`, `0-9`,
+  tiret, underscore), affiché avec `@`. Il est définitif.
+- Nom affiché : libre, 2 à 30 caractères, visible en jeu, dans les amis et le classement.
+  À l'inscription, l'identifiant est dérivé du nom affiché s'il n'est pas saisi
+  explicitement.
+- Connexion par identifiant, avec ou sans `@`, insensible à la casse.
+- Mot de passe : 8 caractères minimum, 72 octets maximum, haché avec bcrypt.
+- Classement initial : 1200 points ELO.
+- Session : JWT signé, cookie HttpOnly SameSite Lax de 30 jours, avec une version de
+  session invalidable.
+- Déconnexion : le cookie est supprimé. Le jeton JWT étant sans état, il reste valide
+  jusqu'à son expiration si son porteur en conserve une copie; il n'est jamais exposé au
+  JavaScript de la page.
+- Migration : les comptes existants conservent leur ancien pseudo comme nom affiché et
+  reçoivent un identifiant en minuscules. Les noms enregistrés dans les parties passées
+  restent les instantanés de l'époque.
+- Les parties personnalisées créent une identité invitée séparée, sans mot de passe.
+  Tout invité est affiché `Anonymous Player`.
 
 ## Déroulement d'une partie
 

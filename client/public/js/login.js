@@ -4,7 +4,7 @@ import { clearFormMessage, setButtonBusy, setFormMessage } from './ui.js';
 const form = document.getElementById('login-form');
 const message = document.getElementById('form-message');
 const submit = document.getElementById('login-submit');
-const usernameInput = document.getElementById('username');
+const handleInput = document.getElementById('handle');
 const passwordInput = document.getElementById('password');
 const registerLink = document.getElementById('register-link');
 
@@ -25,7 +25,7 @@ form.addEventListener('submit', async (event) => {
     await api('/api/auth/login', {
       method: 'POST',
       body: {
-        username: usernameInput.value.trim(),
+        handle: handleInput.value.trim(),
         password: passwordInput.value
       }
     });

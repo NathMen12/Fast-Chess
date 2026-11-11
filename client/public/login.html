@@ -40,18 +40,20 @@
 
         <form id="login-form" novalidate>
           <div class="field">
-            <label for="username">Pseudo</label>
+            <label for="handle">Identifiant</label>
             <input
-              id="username"
-              name="username"
+              id="handle"
+              name="handle"
               type="text"
               autocomplete="username"
               autocapitalize="none"
               spellcheck="false"
               minlength="3"
-              maxlength="20"
+              maxlength="21"
+              placeholder="@identifiant"
               required
             >
+            <span class="hint">Votre identifiant, avec ou sans @.</span>
           </div>
 
           <div class="field">

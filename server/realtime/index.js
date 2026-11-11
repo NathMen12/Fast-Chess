@@ -82,10 +82,10 @@ export function createRealtime({
   }
 
   io.on('connection', (socket) => {
-    const label = socket.data.account?.username
-      ? `utilisateur ${socket.data.account.username}`
+    const label = socket.data.account
+      ? `utilisateur ${socket.data.account.displayName} (@${socket.data.account.handle})`
       : socket.data.guest
-        ? 'invite'
+        ? 'invité'
         : 'anonyme';
     logger.info(`Connexion socket: ${label}`);
 

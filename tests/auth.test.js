@@ -9,10 +9,16 @@ async function setup(t) {
   return server;
 }
 
-async function register(server, jar, username = 'Alice', password = 'motdepasse123') {
+async function register(
+  server,
+  jar,
+  displayName = 'Alice',
+  password = 'motdepasse123',
+  handle = displayName.toLowerCase()
+) {
   return request(server.baseUrl, '/api/auth/register', {
     method: 'POST',
-    body: { username, password },
+    body: { displayName, handle, password },
     jar
   });
 }
@@ -24,7 +30,8 @@ test('inscription, session et profil', async (t) => {
   const response = await register(server, jar);
 
   assert.equal(response.status, 201);
-  assert.equal(response.data.user.username, 'Alice');
+  assert.equal(response.data.user.displayName, 'Alice');
+  assert.equal(response.data.user.handle, 'alice');
   assert.equal(response.data.user.elo, 1200);
   assert.equal(response.data.user.passwordHash, undefined);
   assert.ok(jar.get('fc_session'));
@@ -35,20 +42,40 @@ test('inscription, session et profil', async (t) => {
   assert.equal(response.headers.get('cache-control'), 'no-store');
 
   const row = server.db
-    .prepare('SELECT username, password_hash, elo FROM users WHERE username = ?')
-    .get('Alice');
+    .prepare(
+      'SELECT username, display_name, password_hash, elo FROM users WHERE username = ?'
+    )
+    .get('alice');
+  assert.equal(row.display_name, 'Alice');
   assert.equal(row.elo, 1200);
   assert.notEqual(row.password_hash, 'motdepasse123');
   assert.match(row.password_hash, /^\$2[aby]\$/);
 
   const me = await request(server.baseUrl, '/api/auth/me', { jar });
   assert.equal(me.status, 200);
-  assert.equal(me.data.user.username, 'Alice');
+  assert.equal(me.data.user.displayName, 'Alice');
+  assert.equal(me.data.user.handle, 'alice');
+  assert.equal(me.data.user.displayNameChangedAt, null);
   assert.equal(me.data.guest, false);
 
   const profile = await request(server.baseUrl, '/profile', { jar });
   assert.equal(profile.status, 200);
   assert.match(profile.data, /Profil/);
+});
+
+test('derive l identifiant depuis le nom affiche', async (t) => {
+  const server = await setup(t);
+  const jar = createCookieJar();
+
+  const response = await request(server.baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'Nath', password: 'motdepasse123' },
+    jar
+  });
+
+  assert.equal(response.status, 201);
+  assert.equal(response.data.user.displayName, 'Nath');
+  assert.equal(response.data.user.handle, 'nath');
 });
 
 test('le profil redirige les visiteurs non connectes', async (t) => {
@@ -59,13 +86,18 @@ test('le profil redirige les visiteurs non connectes', async (t) => {
   assert.match(response.headers.get('location'), /^\/login\?next=%2Fprofile$/);
 });
 
-test('refuse un pseudo deja utilise sans tenir compte de la casse', async (t) => {
+test('refuse un identifiant deja utilise sans tenir compte de la casse', async (t) => {
   const server = await setup(t);
-  const jar = createCookieJar();
 
-  assert.equal((await register(server, jar, 'Alice')).status, 201);
+  assert.equal((await register(server, createCookieJar(), 'Alice', 'motdepasse123', 'alice')).status, 201);
 
-  const duplicate = await register(server, createCookieJar(), 'alice');
+  const duplicate = await register(
+    server,
+    createCookieJar(),
+    'Alicia',
+    'motdepasse123',
+    'ALICE'
+  );
   assert.equal(duplicate.status, 409);
   assert.equal(duplicate.data.code, 'conflict');
 });
@@ -76,7 +108,7 @@ test('connexion, mauvais mot de passe et deconnexion', async (t) => {
 
   const wrong = await request(server.baseUrl, '/api/auth/login', {
     method: 'POST',
-    body: { username: 'Alice', password: 'mauvais-mot-de-passe' }
+    body: { handle: 'alice', password: 'mauvais-mot-de-passe' }
   });
   assert.equal(wrong.status, 401);
   assert.equal(wrong.data.code, 'unauthorized');
@@ -84,15 +116,16 @@ test('connexion, mauvais mot de passe et deconnexion', async (t) => {
   const jar = createCookieJar();
   const login = await request(server.baseUrl, '/api/auth/login', {
     method: 'POST',
-    body: { username: 'alice', password: 'motdepasse123' },
+    body: { handle: '@ALICE', password: 'motdepasse123' },
     jar
   });
   assert.equal(login.status, 200);
-  assert.equal(login.data.user.username, 'Alice');
+  assert.equal(login.data.user.displayName, 'Alice');
+  assert.equal(login.data.user.handle, 'alice');
   assert.ok(jar.get('fc_session'));
 
   const me = await request(server.baseUrl, '/api/auth/me', { jar });
-  assert.equal(me.data.user.username, 'Alice');
+  assert.equal(me.data.user.displayName, 'Alice');
 
   const logout = await request(server.baseUrl, '/api/auth/logout', {
     method: 'POST',
@@ -110,21 +143,22 @@ test('refuse un compte inconnu de maniere generique', async (t) => {
 
   const response = await request(server.baseUrl, '/api/auth/login', {
     method: 'POST',
-    body: { username: 'Personne', password: 'motdepasse123' }
+    body: { handle: 'Personne', password: 'motdepasse123' }
   });
 
   assert.equal(response.status, 401);
-  assert.equal(response.data.error, 'Pseudo ou mot de passe incorrect.');
+  assert.equal(response.data.error, 'Identifiant ou mot de passe incorrect.');
 });
 
 test('valide les entrees d inscription', async (t) => {
   const server = await setup(t);
   const cases = [
-    [{ username: 'ab', password: 'motdepasse123' }, 'invalid_username'],
-    [{ username: 'pseudo avec espace', password: 'motdepasse123' }, 'invalid_username'],
-    [{ username: 'Alice!', password: 'motdepasse123' }, 'invalid_username'],
-    [{ username: 'Alice', password: 'court' }, 'invalid_password'],
-    [{ username: 'Alice' }, 'invalid_password']
+    [{ displayName: 'A', handle: 'alice', password: 'motdepasse123' }, 'invalid_display_name'],
+    [{ displayName: '!!', handle: 'alice', password: 'motdepasse123' }, 'invalid_display_name'],
+    [{ displayName: 'Alice', handle: 'ab', password: 'motdepasse123' }, 'invalid_handle'],
+    [{ displayName: 'Alice', handle: 'Alice!', password: 'motdepasse123' }, 'invalid_handle'],
+    [{ displayName: 'Alice', handle: 'alice', password: 'court' }, 'invalid_password'],
+    [{ displayName: 'Alice', handle: 'alice' }, 'invalid_password']
   ];
 
   for (const [body, code] of cases) {
@@ -167,7 +201,7 @@ test('cree et conserve une identite invite', async (t) => {
 
   await register(server, jar, 'Alice');
   const after = await request(server.baseUrl, '/api/auth/me', { jar });
-  assert.equal(after.data.user.username, 'Alice');
+  assert.equal(after.data.user.displayName, 'Alice');
   assert.equal(after.data.guest, false);
 });
 
@@ -177,7 +211,8 @@ test('expose le profil public sans donnees sensibles', async (t) => {
 
   const response = await request(server.baseUrl, '/api/users/alice');
   assert.equal(response.status, 200);
-  assert.equal(response.data.user.username, 'Alice');
+  assert.equal(response.data.user.displayName, 'Alice');
+  assert.equal(response.data.user.handle, 'alice');
   assert.equal(response.data.user.elo, 1200);
   assert.equal(response.data.user.passwordHash, undefined);
 

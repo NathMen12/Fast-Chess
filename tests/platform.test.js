@@ -45,7 +45,11 @@ test('transmet et met a jour la plateforme dans une partie', async (t) => {
   const jar = createCookieJar();
   const registration = await request(server.baseUrl, '/api/auth/register', {
     method: 'POST',
-    body: { username: 'Mobile', password: 'motdepasse123' },
+    body: {
+      displayName: 'Mobile',
+      handle: 'mobile',
+      password: 'motdepasse123'
+    },
     jar
   });
   assert.equal(registration.status, 201);
@@ -82,5 +86,5 @@ test('transmet et met a jour la plateforme dans une partie', async (t) => {
   const rejoined = await emitAck(second, 'game:join', { gameId });
   assert.equal(rejoined.ok, true);
   assert.equal(rejoined.game.players.w.platform, 'desktop');
-  assert.equal(server.users.findById(user.id).username, 'Mobile');
+  assert.equal(server.users.findById(user.id).handle, 'mobile');
 });

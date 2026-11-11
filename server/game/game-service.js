@@ -92,7 +92,7 @@ export class GameService {
         kind: 'user',
         userId: user.id,
         guestId: null,
-        name: user.username,
+        name: user.displayName,
         elo: user.elo
       };
     }
@@ -778,8 +778,8 @@ export class GameService {
         Event: mode === 'ranked' ? 'Fast Chess - Classe' : 'Fast Chess - Entrainement',
         Site: `/game/${id}`,
         Date: pgnDate(now),
-        White: white.username,
-        Black: black.username,
+        White: white.displayName,
+        Black: black.displayName,
         WhiteElo: white.elo,
         BlackElo: black.elo,
         TimeControl: clock ? timeControlLabel(clock) : '-',
@@ -795,8 +795,8 @@ export class GameService {
       createdByUserId: null,
       whiteUserId: white.id,
       blackUserId: black.id,
-      whiteName: white.username,
-      blackName: black.username,
+      whiteName: white.displayName,
+      blackName: black.displayName,
       botId: null,
       botColor: null,
       clockInitialMs: clock?.initialMs ?? null,
@@ -833,14 +833,14 @@ export class GameService {
           kind: 'user',
           userId: white.id,
           guestId: null,
-          name: white.username,
+          name: white.displayName,
           elo: white.elo
         }),
         b: this.newSeat({
           kind: 'user',
           userId: black.id,
           guestId: null,
-          name: black.username,
+          name: black.displayName,
           elo: black.elo
         })
       },
@@ -859,7 +859,7 @@ export class GameService {
     this.setStartTimer(session);
 
     this.logger.info(
-      `Partie ${mode} créée: ${white.username} (Blancs) contre ${black.username} (Noirs)`
+      `Partie ${mode} créée: ${white.displayName} (Blancs) contre ${black.displayName} (Noirs)`
     );
 
     return {
@@ -948,7 +948,7 @@ export class GameService {
     session.players.b.elo = blackAfter;
 
     this.logger.info(
-      `ELO ${session.id}: ${white.username} ${white.elo}->${whiteAfter} (${calculation.whiteDelta}), ${black.username} ${black.elo}->${blackAfter} (${calculation.blackDelta})`
+      `ELO ${session.id}: ${white.displayName} ${white.elo}->${whiteAfter} (${calculation.whiteDelta}), ${black.displayName} ${black.elo}->${blackAfter} (${calculation.blackDelta})`
     );
   }
 
@@ -974,8 +974,8 @@ export class GameService {
       }
     }
 
-    const whiteName = humanColor === 'w' ? user.username : bot.name;
-    const blackName = humanColor === 'b' ? user.username : bot.name;
+    const whiteName = humanColor === 'w' ? user.displayName : bot.name;
+    const blackName = humanColor === 'b' ? user.displayName : bot.name;
 
     const chessGame = new ChessGame({
       headers: {
@@ -1021,17 +1021,17 @@ export class GameService {
     session.players = {
       w:
         humanColor === 'w'
-          ? { kind: 'user', userId: user.id, name: user.username, elo: user.elo, connected: true }
+          ? { kind: 'user', userId: user.id, name: user.displayName, elo: user.elo, connected: true }
           : { kind: 'bot', userId: null, name: bot.name, elo: bot.elo, connected: true },
       b:
         humanColor === 'b'
-          ? { kind: 'user', userId: user.id, name: user.username, elo: user.elo, connected: true }
+          ? { kind: 'user', userId: user.id, name: user.displayName, elo: user.elo, connected: true }
           : { kind: 'bot', userId: null, name: bot.name, elo: bot.elo, connected: true }
     };
     this.prepareSeats(session);
     this.sessions.set(id, session);
 
-    this.logger.info(`Partie d'entraînement créée: ${user.username} contre ${bot.name}`);
+    this.logger.info(`Partie d'entraînement créée: ${user.displayName} contre ${bot.name}`);
 
     if (this.isBotTurn(session)) {
       this.scheduleBotMove(session);

@@ -17,7 +17,9 @@ export function resolveIdentity({ cookies, config, users }) {
     const payload = verifyUserToken(sessionToken, config);
     if (payload) {
       const found = users.findById(payload.userId);
-      if (found) user = found;
+      if (found && (found.sessionVersion ?? 0) === payload.sessionVersion) {
+        user = found;
+      }
     }
   }
 

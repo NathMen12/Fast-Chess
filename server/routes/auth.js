@@ -7,7 +7,7 @@ import { validateLogin, validateRegistration } from '../auth/validation.js';
 import { ConflictError, UnauthorizedError } from '../utils/errors.js';
 import { createRateLimiter } from '../utils/rate-limit.js';
 
-function isUsernameTaken(error) {
+function isHandleTaken(error) {
   return (
     error?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
     /UNIQUE constraint failed: users\.username/i.test(error?.message ?? '')
@@ -30,44 +30,45 @@ export function createAuthRouter({ config, users, logger }) {
   });
 
   router.post('/register', authLimiter, async (req, res) => {
-    const { username, password } = validateRegistration(req.body);
+    const { displayName, handle, password } = validateRegistration(req.body);
     const passwordHash = await hashPassword(password, config.bcryptRounds);
 
     let user;
     try {
       user = users.create({
-        username,
+        handle,
+        displayName,
         passwordHash,
         elo: config.eloInitial
       });
     } catch (error) {
-      if (isUsernameTaken(error)) {
-        throw new ConflictError('Ce pseudo est déjà utilise.');
+      if (isHandleTaken(error)) {
+        throw new ConflictError('Cet identifiant est déjà utilisé.');
       }
       throw error;
     }
 
     setSessionCookie(res, signUserToken(user, config), config);
-    logger.info(`Nouveau compte créé: ${user.username}`);
+    logger.info(`Nouveau compte créé: ${displayName} (@${handle})`);
 
     res.status(201).json({ user: users.toPublic(user) });
   });
 
   router.post('/login', authLimiter, async (req, res) => {
-    const { username, password } = validateLogin(req.body);
-    const user = users.findByUsername(username);
+    const { handle, password } = validateLogin(req.body);
+    const user = users.findByHandle(handle);
 
     const valid = user
       ? await verifyPassword(password, user.passwordHash)
       : await verifyDummyPassword(password);
 
     if (!valid || !user) {
-      logger.alert(`Échec de connexion pour ${username} depuis ${req.ip}`);
-      throw new UnauthorizedError('Pseudo ou mot de passe incorrect.');
+      logger.alert(`Échec de connexion pour @${handle} depuis ${req.ip}`);
+      throw new UnauthorizedError('Identifiant ou mot de passe incorrect.');
     }
 
     setSessionCookie(res, signUserToken(user, config), config);
-    logger.info(`Connexion réussie: ${user.username}`);
+    logger.info(`Connexion réussie: ${user.displayName} (@${user.handle})`);
 
     res.json({ user: users.toPublic(user) });
   });
@@ -75,14 +76,14 @@ export function createAuthRouter({ config, users, logger }) {
   router.post('/logout', (req, res) => {
     clearSessionCookie(res, config);
     if (req.user) {
-      logger.info(`Déconnexion: ${req.user.username}`);
+      logger.info(`Déconnexion: ${req.user.displayName} (@${req.user.handle})`);
     }
     res.status(204).end();
   });
 
   router.get('/me', (req, res) => {
     res.json({
-      user: req.user ? users.toPublic(req.user) : null,
+      user: req.user ? users.toSelf(req.user) : null,
       guest: Boolean(req.guest) && !req.user
     });
   });
@@ -94,7 +95,7 @@ export function createAuthRouter({ config, users, logger }) {
     }
 
     ensureGuestIdentity(req, res, config);
-    logger.info('Identite invite créée');
+    logger.info('Identité invitée créée');
 
     res.json({ guest: true });
   });

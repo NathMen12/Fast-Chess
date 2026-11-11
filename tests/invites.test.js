@@ -19,7 +19,11 @@ async function register(server, username) {
   const jar = createCookieJar();
   const response = await request(server.baseUrl, '/api/auth/register', {
     method: 'POST',
-    body: { username, password: 'motdepasse123' },
+    body: {
+      displayName: username,
+      handle: username.toLowerCase(),
+      password: 'motdepasse123'
+    },
     jar
   });
   assert.equal(response.status, 201);
@@ -29,7 +33,7 @@ async function register(server, username) {
 async function befriend(server, first, second) {
   const send = await request(server.baseUrl, '/api/friends/requests', {
     method: 'POST',
-    body: { username: second.user.username },
+    body: { handle: second.user.handle },
     jar: first.jar
   });
   assert.equal(send.status, 201);
@@ -73,7 +77,7 @@ test('invitation personnalisee acceptee, partie lancee et sans ELO', async (t) =
   assert.ok(created.data.roomCode);
   const invite = await received;
   assert.equal(invite.mode, 'custom');
-  assert.equal(invite.from.username, 'Alice');
+  assert.equal(invite.from.displayName, 'Alice');
 
   const resolved = waitForSocketEvent(
     socketA,

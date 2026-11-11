@@ -197,7 +197,9 @@ function renderSearchResults(results) {
     if (user.relation === 'none') {
       const add = element('button', 'button button--small', 'Ajouter');
       add.type = 'button';
-      add.addEventListener('click', () => sendRequest(user.username, add));
+      add.addEventListener('click', () =>
+        sendRequest(user.handle ?? user.username, add)
+      );
       actions.push(add);
     } else if (user.relation === 'pending_out') {
       actions.push(element('span', 'badge', 'Demande envoyée'));
@@ -223,13 +225,13 @@ async function loadRequestsAndFriends() {
   }
 }
 
-async function sendRequest(username, button) {
+async function sendRequest(handle, button) {
   clearError();
   button.disabled = true;
   try {
     const data = await api('/api/friends/requests', {
       method: 'POST',
-      body: { username }
+      body: { handle }
     });
     if (data.status === 'accepted') {
       showToast(`Vous êtes maintenant ami avec ${displayNameOf(data.friend)}.`, 'success');
