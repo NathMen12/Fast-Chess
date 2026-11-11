@@ -12,6 +12,7 @@ import {
   isExpired
 } from './clock.js';
 import { calculateElo } from './elo.js';
+import { resolvePlatform } from '../utils/platform.js';
 import {
   AppError,
   ChessMoveError,
@@ -123,6 +124,7 @@ export class GameService {
       guestId: profile.guestId ?? null,
       name: profile.name,
       elo: profile.elo ?? null,
+      platform: profile.platform ?? (profile.kind === 'bot' ? 'desktop' : 'unknown'),
       connected: false,
       sockets: new Set(),
       disconnectTimer: null,
@@ -138,6 +140,7 @@ export class GameService {
       if (seat.connected === undefined) seat.connected = seat.kind === 'bot';
       if (seat.disconnectTimer === undefined) seat.disconnectTimer = null;
       if (seat.disconnectDeadline === undefined) seat.disconnectDeadline = null;
+      if (!seat.platform) seat.platform = seat.kind === 'bot' ? 'desktop' : 'unknown';
     }
     return session;
   }
@@ -295,6 +298,7 @@ export class GameService {
       kind: seat.kind,
       name: seat.name,
       elo: seat.elo ?? null,
+      platform: seat.platform ?? 'unknown',
       connected: seat.kind === 'bot' ? true : Boolean(seat.connected),
       reconnectDeadline: seat.disconnectDeadline ?? null
     };
@@ -582,7 +586,7 @@ export class GameService {
     };
   }
 
-  playerJoinedSeat(gameId, identity, socketId) {
+  playerJoinedSeat(gameId, identity, socketId, serverPlatform = 'unknown') {
     const session = this.sessions.get(gameId);
     if (!session) return null;
     const color = this.colorForIdentity(session, identity);
@@ -592,12 +596,33 @@ export class GameService {
     seat.sockets.add(socketId);
     seat.connected = true;
     seat.disconnectDeadline = null;
+    seat.platform = resolvePlatform({ serverPlatform });
     if (seat.disconnectTimer) {
       clearTimeout(seat.disconnectTimer);
       seat.disconnectTimer = null;
     }
 
     this.activateSession(session);
+    this.emitToGame(gameId, 'game:state', this.publicGame(session));
+    return this.publicGame(session);
+  }
+
+  setSeatPlatform(gameId, identity, { serverPlatform, hint } = {}) {
+    const session = this.sessions.get(gameId);
+    if (!session) return null;
+    const color = this.colorForIdentity(session, identity);
+    if (!color) return null;
+
+    const platform = resolvePlatform({
+      serverPlatform,
+      hint,
+      strict: session.mode === 'ranked'
+    });
+
+    const seat = session.players[color];
+    if (seat.platform === platform) return this.publicGame(session);
+
+    seat.platform = platform;
     this.emitToGame(gameId, 'game:state', this.publicGame(session));
     return this.publicGame(session);
   }

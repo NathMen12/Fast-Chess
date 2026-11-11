@@ -2,6 +2,7 @@ import { Server } from 'socket.io';
 import { parseCookieHeader } from '../auth/cookies.js';
 import { resolveIdentity } from '../auth/middleware.js';
 import { AppError, UnauthorizedError } from '../utils/errors.js';
+import { detectPlatformFromUserAgent } from '../utils/platform.js';
 
 function respond(ack, payload) {
   if (typeof ack === 'function') ack(payload);
@@ -57,6 +58,9 @@ export function createRealtime({
         : null;
     socket.data.gameIds = new Set();
     socket.data.lastCursorAt = 0;
+    socket.data.serverPlatform = detectPlatformFromUserAgent(
+      socket.handshake.headers['user-agent']
+    );
 
     next();
   });
@@ -148,13 +152,33 @@ export function createRealtime({
         }
 
         joinRoom(socket, gameId);
-        gameService.playerJoinedSeat(gameId, socket.data.identity, socket.id);
+        gameService.playerJoinedSeat(
+          gameId,
+          socket.data.identity,
+          socket.id,
+          socket.data.serverPlatform
+        );
         state = gameService.getGameForIdentity(gameId, socket.data.identity);
         socket.emit('game:joined', state);
         respond(ack, { ok: true, ...state });
       } catch (error) {
         handleError(socket, error, 'Échec de la jointure de partie');
         respond(ack, { ok: false, ...publicError(error) });
+      }
+    });
+
+    socket.on('game:platform', (payload) => {
+      try {
+        const gameId = typeof payload?.gameId === 'string' ? payload.gameId : '';
+        if (!gameId || !socket.data.gameIds.has(gameId)) return;
+        if (payload?.platform !== 'mobile' && payload?.platform !== 'desktop') return;
+
+        gameService.setSeatPlatform(gameId, socket.data.identity, {
+          serverPlatform: socket.data.serverPlatform,
+          hint: payload.platform
+        });
+      } catch (error) {
+        handleError(socket, error, 'Plateforme refusée');
       }
     });
 

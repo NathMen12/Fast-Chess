@@ -1,10 +1,10 @@
-import { io as createClient } from 'socket.io-client';
+﻿import { io as createClient } from 'socket.io-client';
 
-export function connectSocket(baseUrl, jar, { reconnection = false } = {}) {
+export function connectSocket(baseUrl, jar, { reconnection = false, extraHeaders = {} } = {}) {
   return new Promise((resolve, reject) => {
     const socket = createClient(baseUrl, {
       transports: ['websocket'],
-      extraHeaders: jar ? { Cookie: jar.header() } : {},
+      extraHeaders: { ...(jar ? { Cookie: jar.header() } : {}), ...extraHeaders },
       reconnection,
       forceNew: true
     });

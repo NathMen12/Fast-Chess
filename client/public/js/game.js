@@ -89,6 +89,40 @@ function element(tag, className, text) {
   return node;
 }
 
+function detectClientPlatform() {
+  const uaData = navigator.userAgentData;
+  if (uaData && typeof uaData.mobile === 'boolean') {
+    return uaData.mobile ? 'mobile' : 'desktop';
+  }
+
+  const userAgent = navigator.userAgent ?? '';
+  if (/Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle|Opera Mini/i.test(userAgent)) {
+    return 'mobile';
+  }
+
+  const coarse = window.matchMedia?.('(pointer: coarse)')?.matches ?? false;
+  const smallScreen = Math.min(window.screen.width, window.screen.height) <= 1024;
+  if (coarse && smallScreen && navigator.maxTouchPoints > 1) return 'mobile';
+
+  return 'desktop';
+}
+
+function platformIcon(platform) {
+  if (platform !== 'mobile' && platform !== 'desktop') return null;
+
+  const label = platform === 'mobile' ? 'Sur mobile' : 'Sur ordinateur';
+  const icon = element('span', `platform-icon platform-icon--${platform}`);
+  icon.setAttribute('role', 'img');
+  icon.setAttribute('aria-label', label);
+  icon.title = label;
+  icon.innerHTML =
+    platform === 'mobile'
+      ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"></rect><path d="M11 18h2"></path></svg>'
+      : '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg>';
+
+  return icon;
+}
+
 function showLoadError(message) {
   loadingElement.hidden = true;
   rootElement.hidden = true;
@@ -133,8 +167,12 @@ function renderPlayerStrip(container, seat, isSelf, color) {
   }
 
   const text = element('div', 'player-strip__text');
+  const nameLine = element('span', 'player-name-line');
+  nameLine.append(element('span', 'player-name', seat.name));
+  const icon = platformIcon(seat.platform);
+  if (icon) nameLine.append(icon);
   text.append(
-    element('span', 'player-name', seat.name),
+    nameLine,
     element(
       'span',
       'player-elo',
@@ -656,6 +694,11 @@ function joinGame() {
         applyGameState(ack.game, { animate: false, nextViewer: ack.viewer });
       }
     }
+
+    socket.emit('game:platform', {
+      gameId,
+      platform: detectClientPlatform()
+    });
     refreshBoardState();
   });
 }

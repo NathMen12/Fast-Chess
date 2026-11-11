@@ -546,3 +546,29 @@
     width: 100%;
   }
 }
+
+.player-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.player-name-line .player-name {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.platform-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  line-height: 0;
+}
+
+.platform-icon svg {
+  display: block;
+}

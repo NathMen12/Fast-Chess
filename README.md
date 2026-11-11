@@ -152,6 +152,9 @@ n'est modifié.
 - Toutes les pages sont utilisables à partir de 360 px de large. Un menu compact remplace la
   navigation classique sous 900 px, avec des cibles tactiles d'au moins 44 px.
 - Les zones sûres (`safe-area-inset`) sont prises en charge sur les appareils à encoche.
+- En partie, chaque pseudo est suivi d'une icône SVG indiquant ordinateur ou mobile. La
+  plateforme est détectée côté client puis arbitrée côté serveur avec l'en-tête User-Agent,
+  prioritaire en mode classé. Une reconnexion depuis un autre appareil actualise l'icône.
 
 ## Classement ELO
 
