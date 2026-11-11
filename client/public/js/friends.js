@@ -35,6 +35,15 @@ function initials(name) {
     .join('');
 }
 
+function displayNameOf(user) {
+  return user.displayName ?? user.username ?? 'Joueur';
+}
+
+function handleOf(user) {
+  const value = user.handle ?? user.username ?? '';
+  return String(value).replace(/^@/, '').toLowerCase();
+}
+
 function showError(message, error) {
   if (error?.status === 401) {
     window.location.assign(loginUrlForCurrentPage());
@@ -50,7 +59,9 @@ function clearError() {
 
 function presenceDot(online) {
   const dot = element('span', `presence-dot${online ? ' is-online' : ''}`);
-  dot.setAttribute('aria-hidden', 'true');
+  dot.setAttribute('role', 'img');
+  dot.setAttribute('aria-label', presenceLabel(online));
+  dot.title = presenceLabel(online);
   return dot;
 }
 
@@ -59,26 +70,29 @@ function presenceLabel(online) {
 }
 
 function playerRow(user, actions) {
+  const displayName = displayNameOf(user);
+  const handle = handleOf(user);
   const row = element('article', 'friend-row');
   row.dataset.presenceUser = String(user.id);
 
-  const identity = element('div', 'player-strip__identity');
-  const avatar = element('div', 'player-avatar', initials(user.username));
-  const text = element('div', 'player-strip__text');
-  text.append(
-    element('span', 'player-name', user.username),
-    element('span', 'player-elo', `${user.elo ?? '—'} ELO`)
-  );
-  identity.append(avatar, text);
+  const main = element('div', 'friend-row__main');
 
-  const state = element('div', 'friend-row__state');
-  const status = element('span', 'friend-row__presence');
-  status.append(
-    presenceDot(Boolean(user.online)),
-    element('span', 'presence-text', presenceLabel(Boolean(user.online)))
+  const avatarWrap = element('div', 'friend-row__avatar-wrap');
+  const avatar = element('div', 'friend-row__avatar', initials(displayName));
+  avatar.setAttribute('aria-hidden', 'true');
+  avatarWrap.append(avatar, presenceDot(Boolean(user.online)));
+
+  const identity = element('div', 'friend-row__identity');
+  identity.append(
+    element('span', 'friend-row__name', displayName),
+    element('span', 'friend-row__handle', `@${handle}`)
   );
-  state.append(status);
-  row.append(identity, state);
+
+  const eloLabel =
+    user.elo === null || user.elo === undefined ? 'Sans classement' : `${user.elo} ELO`;
+  const elo = element('span', 'friend-row__elo', eloLabel);
+  main.append(avatarWrap, identity, elo);
+  row.append(main);
 
   if (actions) {
     const actionsNode = element('div', 'friend-row__actions');
@@ -126,9 +140,11 @@ function renderRequests(data) {
 function updatePresenceDom(userId, online) {
   for (const row of document.querySelectorAll(`[data-presence-user="${userId}"]`)) {
     const dot = row.querySelector('.presence-dot');
-    const text = row.querySelector('.presence-text');
-    if (dot) dot.classList.toggle('is-online', Boolean(online));
-    if (text) text.textContent = presenceLabel(Boolean(online));
+    if (dot) {
+      dot.classList.toggle('is-online', Boolean(online));
+      dot.setAttribute('aria-label', presenceLabel(Boolean(online)));
+      dot.title = presenceLabel(Boolean(online));
+    }
     for (const button of row.querySelectorAll('[data-invite-button]')) {
       button.disabled = !online;
       button.title = online ? '' : 'Cet ami est hors ligne.';
@@ -216,7 +232,7 @@ async function sendRequest(username, button) {
       body: { username }
     });
     if (data.status === 'accepted') {
-      showToast(`Vous êtes maintenant ami avec ${data.friend.username}.`, 'success');
+      showToast(`Vous êtes maintenant ami avec ${displayNameOf(data.friend)}.`, 'success');
     } else {
       showToast('Demande d’ami envoyée.');
     }
@@ -234,7 +250,7 @@ async function acceptRequest(request, button) {
   button.disabled = true;
   try {
     await api(`/api/friends/requests/${request.id}/accept`, { method: 'POST' });
-    showToast(`Vous êtes maintenant ami avec ${request.user.username}.`, 'success');
+    showToast(`Vous êtes maintenant ami avec ${displayNameOf(request.user)}.`, 'success');
     await refreshAll();
   } catch (error) {
     showError(error.message, error);
@@ -260,7 +276,7 @@ async function refuseRequest(request, button) {
 async function inviteFriend(friend) {
   clearError();
   const mode = await choiceAction({
-    title: `Inviter ${friend.username}`,
+    title: `Inviter ${displayNameOf(friend)}`,
     message: 'Choisissez le type de partie à proposer.',
     choices: [
       { label: 'Partie personnalisée', value: 'custom', variant: 'primary' },
@@ -289,7 +305,7 @@ async function inviteFriend(friend) {
 async function removeFriend(friend) {
   const confirmed = await confirmAction({
     title: 'Retirer cet ami ?',
-    message: `${friend.username} sera retiré de votre liste d'amis.`,
+    message: `${displayNameOf(friend)} sera retiré de votre liste d'amis.`,
     confirmLabel: 'Retirer',
     danger: true
   });

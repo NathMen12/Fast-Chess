@@ -43,34 +43,84 @@
 }
 
 .friend-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  display: flex;
   align-items: center;
   gap: var(--space-3);
+  min-width: 0;
   padding: var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-strong);
 }
 
-.friend-row__state {
+.friend-row__main {
   display: flex;
   align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
-.friend-row__presence {
-  display: inline-flex;
+.friend-row__avatar-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.friend-row__avatar {
+  width: 40px;
+  height: 40px;
+  display: flex;
   align-items: center;
-  gap: var(--space-2);
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--sage-soft);
+  color: var(--sage-strong);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.friend-row__identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+  line-height: 1.25;
+}
+
+.friend-row__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.friend-row__handle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+}
+
+.friend-row__elo {
+  flex: 0 0 auto;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
   font-size: 0.82rem;
   white-space: nowrap;
 }
 
 .presence-dot {
-  width: 8px;
-  height: 8px;
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
+  border: 2px solid var(--surface-strong);
   background: var(--line-strong);
 }
 
@@ -81,9 +131,11 @@
 
 .friend-row__actions {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
   gap: var(--space-2);
   justify-content: flex-end;
+  max-width: 100%;
 }
 
 .friends-subtitle {
@@ -110,31 +162,24 @@
   .friends-grid {
     grid-template-columns: 1fr;
   }
-
-  .friend-row {
-    grid-template-columns: 1fr auto;
-  }
-
-  .friend-row__state {
-    justify-content: flex-end;
-  }
-
-  .friend-row__actions {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-  }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 680px) {
   .friends-search {
     grid-template-columns: 1fr;
   }
 
   .friend-row {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .friend-row__state {
+  .friend-row__main {
+    width: 100%;
+  }
+
+  .friend-row__actions {
+    padding-top: var(--space-2);
     justify-content: flex-start;
   }
 }
