@@ -1,9 +1,12 @@
 .modal {
   width: min(92vw, 440px);
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100svh - 2rem);
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--ink);
+  box-sizing: border-box;
 }
 
 .modal::backdrop {
@@ -15,28 +18,50 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-5);
+  width: 100%;
+  max-width: 100%;
+  max-height: calc(100svh - 3rem);
+  min-width: 0;
+  padding: clamp(var(--space-4), 5vw, var(--space-5));
+  overflow-y: auto;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-md);
+  box-sizing: border-box;
 }
 
 .modal__title {
   margin: 0;
+  min-width: 0;
+  width: 100%;
   font-size: 1.4rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .modal__text {
   margin: 0;
+  min-width: 0;
+  width: 100%;
   color: var(--ink-soft);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .modal__actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: var(--space-2);
+  min-width: 0;
+}
+
+.modal__actions .button {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .toast-region {
@@ -78,17 +103,23 @@
 }
 
 @media (max-width: 520px) {
+  .modal {
+    width: calc(100vw - 2rem);
+    max-width: calc(100vw - 2rem);
+  }
+
   .modal__actions {
     flex-direction: column-reverse;
   }
 
   .modal__actions .button {
     width: 100%;
+    flex-basis: auto;
   }
 
   .toast-region {
-    right: 16px;
-    bottom: 16px;
+    right: max(16px, env(safe-area-inset-right, 0px));
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
   }
 }
 .toast-region {
