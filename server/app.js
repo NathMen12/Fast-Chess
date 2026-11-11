@@ -162,6 +162,16 @@ export function createApp({
     res.sendFile(page('training.html'));
   });
 
+  app.get('/training/bots', requirePageUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('training-bots.html'));
+  });
+
+  app.get('/training/human', requirePageUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('training-human.html'));
+  });
+
   app.get('/ranked', requirePageUser, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('ranked.html'));

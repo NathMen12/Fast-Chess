@@ -105,11 +105,13 @@ en développement.
 
 ### Entraînement
 
-Accessible uniquement aux comptes connectés. L'utilisateur choisit une couleur puis affronte
-un bot ou cherche un adversaire humain. Les parties de bot sont sans pendule, sans ELO, et
-sauvegardées automatiquement à chaque coup. La page `/training` liste les parties en pause
-et permet de les reprendre, les renommer ou les supprimer. Une déconnexion met la partie en
-pause; une reconnexion reprend la position exacte.
+Accessible uniquement aux comptes connectés. La page `/training` propose deux parcours :
+jouer contre un bot (`/training/bots`) ou chercher un adversaire humain
+(`/training/human`). Les parties de bot sont sans pendule, sans ELO, et sauvegardées
+automatiquement à chaque coup. La page `/training/bots` liste les parties en pause et permet
+de les reprendre, les renommer ou les supprimer. Une déconnexion met la partie de bot en
+pause; une reconnexion reprend la position exacte. La page `/training/human` contient la
+salle d'attente humaine, sans pendule et sans ELO.
 
 ### Classé
 
