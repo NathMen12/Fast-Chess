@@ -1767,6 +1767,33 @@ export class GameService {
     };
   }
 
+  handleAccountDeletion(userId) {
+    for (const session of [...this.sessions.values()]) {
+      const color = this.colorForIdentity(session, { userId });
+      if (!color) continue;
+
+      if (session.mode === 'bot') {
+        this.cancelBotMove(session);
+        this.clearStartTimer(session);
+        this.clearDisconnectTimers(session);
+        this.sessions.delete(session.id);
+        continue;
+      }
+
+      this.abortSession(session, 'account_deleted');
+    }
+
+    for (const [code, room] of [...this.rooms]) {
+      if (room.creator?.userId !== userId) continue;
+      if (room.timer) {
+        clearTimeout(room.timer);
+        room.timer = null;
+      }
+      room.status = 'cancelled';
+      this.rooms.delete(code);
+    }
+  }
+
   async shutdown() {
     for (const session of this.sessions.values()) {
       this.cancelBotMove(session);

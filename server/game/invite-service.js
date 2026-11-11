@@ -209,4 +209,23 @@ export class InviteService {
     }
     this.invites.clear();
   }
+
+  cancelForUser(userId) {
+    for (const invite of [...this.invites.values()]) {
+      if (invite.status !== 'pending') continue;
+      const isInviter = invite.fromUser.id === userId;
+      const isTarget = invite.toUserId === userId;
+      if (!isInviter && !isTarget) continue;
+
+      const otherUserId = isInviter ? invite.toUserId : invite.fromUser.id;
+      this.cleanup(invite);
+      invite.status = 'cancelled';
+      this.notifications.toUser(otherUserId, 'invite:resolved', {
+        id: invite.id,
+        mode: invite.mode,
+        status: 'failed',
+        message: 'Le compte associé a été supprimé.'
+      });
+    }
+  }
 }

@@ -218,6 +218,11 @@ function initSocial() {
     window.location.assign('/login');
   });
 
+  socialSocket.on('account:deleted', () => {
+    showToast('Compte supprimé.', 'success');
+    window.location.assign('/');
+  });
+
   socialSocket.on('invite:resolved', (payload) => {
     if (payload.status === 'accepted' && payload.url) {
       window.location.assign(payload.url);

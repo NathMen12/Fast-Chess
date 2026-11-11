@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireUser } from '../auth/middleware.js';
 import { hashPassword, verifyPassword } from '../auth/passwords.js';
-import { setSessionCookie } from '../auth/cookies.js';
+import { setSessionCookie, clearSessionCookie } from '../auth/cookies.js';
 import { signUserToken } from '../auth/tokens.js';
 import { validateDisplayName, validatePassword } from '../auth/validation.js';
 import { displayNameNextChangeAt, withAccountMeta } from '../auth/account.js';
@@ -14,7 +14,7 @@ function readObjectBody(body) {
   return body;
 }
 
-export function createAccountRouter({ config, users, logger }) {
+export function createAccountRouter({ config, users, logger, accountService }) {
   const router = Router();
 
   router.use((req, res, next) => {
@@ -83,6 +83,24 @@ export function createAccountRouter({ config, users, logger }) {
     );
 
     res.json({ user: withAccountMeta(users.toSelf(updated), config) });
+  });
+
+  router.delete('/', requireUser, async (req, res) => {
+    const body = readObjectBody(req.body);
+    const confirmation =
+      typeof body.confirmation === 'string' ? body.confirmation.trim() : '';
+    if (confirmation !== 'SUPPRIMER') {
+      throw new AppError('Saisissez SUPPRIMER pour confirmer la suppression.', {
+        status: 400,
+        code: 'invalid_confirmation'
+      });
+    }
+
+    const password = typeof body.password === 'string' ? body.password : '';
+    await accountService.deleteAccount(req.user, password);
+
+    clearSessionCookie(res, config);
+    res.status(204).end();
   });
 
   return router;

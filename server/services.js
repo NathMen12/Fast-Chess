@@ -7,6 +7,7 @@ import { Matchmaking } from './game/matchmaking.js';
 import { InviteService } from './game/invite-service.js';
 import { Presence } from './presence.js';
 import { NotificationHub } from './notifications.js';
+import { AccountService } from './account-service.js';
 
 export function createServices({ config, db, logger }) {
   const users = createUsersRepository(db);
@@ -36,6 +37,14 @@ export function createServices({ config, db, logger }) {
     gameService,
     notifications
   });
+  const accountService = new AccountService({
+    db,
+    logger,
+    gameService,
+    matchmaking,
+    inviteService,
+    notifications
+  });
 
   gameService.initialize();
 
@@ -49,6 +58,7 @@ export function createServices({ config, db, logger }) {
     gameService,
     matchmaking,
     inviteService,
+    accountService,
     async shutdown() {
       matchmaking.close();
       inviteService.close();

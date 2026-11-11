@@ -26,7 +26,8 @@ export async function startTestServer(overrides = {}) {
     friends: services.friends,
     presence: services.presence,
     notifications: services.notifications,
-    inviteService: services.inviteService
+    inviteService: services.inviteService,
+    accountService: services.accountService
   });
 
   const httpServer = http.createServer(app);
@@ -53,11 +54,13 @@ export async function startTestServer(overrides = {}) {
     logger,
     services,
     users: services.users,
+    games: services.games,
     friends: services.friends,
     presence: services.presence,
     gameService: services.gameService,
     matchmaking: services.matchmaking,
     inviteService: services.inviteService,
+    accountService: services.accountService,
     io: realtime.io,
     httpServer,
     async close() {

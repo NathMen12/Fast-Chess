@@ -143,6 +143,10 @@ n'est modifié.
 - Mot de passe : 8 caractères minimum, 72 octets maximum, haché avec bcrypt. Le changement
   dans `/settings` vérifie le mot de passe actuel, hache le nouveau et invalide les autres
   sessions HTTP et socket.
+- Suppression du compte : dans `/settings`, double confirmation par mot de passe et saisie de
+  `SUPPRIMER`. Les parties contre les bots sont effacées, les parties multijoueur sont
+  anonymisées sous le nom « Compte supprimé », les amitiés et invitations en cours sont
+  retirées. Le compte est ensuite définitivement supprimé.
 - Classement initial : 1200 points ELO.
 - Session : JWT signé, cookie HttpOnly SameSite Lax de 30 jours, avec une version de
   session invalidable.

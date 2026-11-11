@@ -28,7 +28,8 @@ export function createApp({
   friends,
   presence,
   notifications,
-  inviteService
+  inviteService,
+  accountService
 }) {
   if (!config) throw new Error('createApp: configuration manquante.');
   if (!logger) throw new Error('createApp: logger manquant.');
@@ -38,6 +39,7 @@ export function createApp({
   if (!presence) throw new Error('createApp: service de presence manquant.');
   if (!notifications) throw new Error('createApp: service de notifications manquant.');
   if (!inviteService) throw new Error("createApp: service d'invitations manquant.");
+  if (!accountService) throw new Error('createApp: service de compte manquant.');
 
   const app = express();
 
@@ -136,7 +138,7 @@ export function createApp({
     createFriendsRouter({ users, friends, presence, notifications, logger })
   );
   app.use('/api/invites', createInvitesRouter({ inviteService, logger }));
-  app.use('/api/account', createAccountRouter({ config, users, logger }));
+  app.use('/api/account', createAccountRouter({ config, users, logger, accountService }));
 
   app.get('/login', (req, res) => {
     if (req.user) {

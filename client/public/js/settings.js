@@ -1,6 +1,7 @@
 import { api, loginUrlForCurrentPage } from './api.js';
 import {
   clearFormMessage,
+  confirmAction,
   formatDate,
   setButtonBusy,
   setFormMessage,
@@ -120,6 +121,54 @@ passwordForm.addEventListener('submit', async (event) => {
       newPasswordInput.focus();
     }
     setButtonBusy(passwordSubmit, false);
+  }
+});
+
+const deleteForm = document.getElementById('delete-account-form');
+const deletePasswordInput = document.getElementById('settings-delete-password');
+const deleteConfirmationInput = document.getElementById('settings-delete-confirmation');
+const deleteMessage = document.getElementById('settings-delete-message');
+const deleteSubmit = document.getElementById('settings-delete-submit');
+
+deleteForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  clearFormMessage(deleteMessage);
+
+  if (!deleteForm.reportValidity()) return;
+
+  if (deleteConfirmationInput.value.trim() !== 'SUPPRIMER') {
+    setFormMessage(deleteMessage, 'Saisissez SUPPRIMER pour confirmer la suppression.', 'error');
+    deleteConfirmationInput.focus();
+    return;
+  }
+
+  const confirmed = await confirmAction({
+    title: 'Supprimer le compte',
+    message:
+      'Cette action est définitive. Vos parties de bot seront supprimées et vos autres ' +
+      'parties anonymisées. Voulez-vous vraiment supprimer votre compte ?',
+    confirmLabel: 'Supprimer définitivement',
+    danger: true
+  });
+  if (!confirmed) return;
+
+  setButtonBusy(deleteSubmit, true, 'Suppression...');
+
+  try {
+    await api('/api/account', {
+      method: 'DELETE',
+      body: {
+        password: deletePasswordInput.value,
+        confirmation: 'SUPPRIMER'
+      }
+    });
+    showToast('Compte supprimé.', 'success');
+    window.location.assign('/');
+  } catch (error) {
+    setFormMessage(deleteMessage, error.message, 'error');
+    deletePasswordInput.value = '';
+    deletePasswordInput.focus();
+    setButtonBusy(deleteSubmit, false);
   }
 });
 
