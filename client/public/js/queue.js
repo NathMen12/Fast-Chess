@@ -57,6 +57,12 @@ export function createQueueClient({
       searching = false;
       onMatched?.(payload);
     });
+
+    socket.on('session:expired', () => {
+      if (closed) return;
+      searching = false;
+      window.location.assign('/login');
+    });
   }
 
   function emitJoin() {

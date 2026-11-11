@@ -61,9 +61,29 @@ export function createRealtime({
     socket.data.serverPlatform = detectPlatformFromUserAgent(
       socket.handshake.headers['user-agent']
     );
+    socket.data.sessionVersion = user?.sessionVersion ?? 0;
 
     next();
   });
+
+  function requireCurrentSession(socket, next) {
+    if (!socket.data.account) {
+      next();
+      return;
+    }
+
+    const current = users.findById(socket.data.account.id);
+    if (
+      !current ||
+      (current.sessionVersion ?? 0) !== (socket.data.sessionVersion ?? 0)
+    ) {
+      socket.emit('session:expired');
+      socket.disconnect(true);
+      return;
+    }
+
+    next();
+  }
 
   function joinRoom(socket, gameId) {
     if (socket.data.gameIds.has(gameId)) return;
@@ -82,6 +102,8 @@ export function createRealtime({
   }
 
   io.on('connection', (socket) => {
+    socket.use((packet, next) => requireCurrentSession(socket, next));
+
     const label = socket.data.account
       ? `utilisateur ${socket.data.account.displayName} (@${socket.data.account.handle})`
       : socket.data.guest

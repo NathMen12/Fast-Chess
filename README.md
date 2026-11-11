@@ -140,7 +140,9 @@ n'est modifié.
   explicitement. Il est modifiable dans `/settings` au maximum une fois tous les 30 jours
   (`DISPLAY_NAME_COOLDOWN_DAYS`).
 - Connexion par identifiant, avec ou sans `@`, insensible à la casse.
-- Mot de passe : 8 caractères minimum, 72 octets maximum, haché avec bcrypt.
+- Mot de passe : 8 caractères minimum, 72 octets maximum, haché avec bcrypt. Le changement
+  dans `/settings` vérifie le mot de passe actuel, hache le nouveau et invalide les autres
+  sessions HTTP et socket.
 - Classement initial : 1200 points ELO.
 - Session : JWT signé, cookie HttpOnly SameSite Lax de 30 jours, avec une version de
   session invalidable.

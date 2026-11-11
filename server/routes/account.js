@@ -1,8 +1,11 @@
 import { Router } from 'express';
 import { requireUser } from '../auth/middleware.js';
-import { validateDisplayName } from '../auth/validation.js';
+import { hashPassword, verifyPassword } from '../auth/passwords.js';
+import { setSessionCookie } from '../auth/cookies.js';
+import { signUserToken } from '../auth/tokens.js';
+import { validateDisplayName, validatePassword } from '../auth/validation.js';
 import { displayNameNextChangeAt, withAccountMeta } from '../auth/account.js';
-import { AppError } from '../utils/errors.js';
+import { AppError, UnauthorizedError } from '../utils/errors.js';
 
 function readObjectBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -44,6 +47,39 @@ export function createAccountRouter({ config, users, logger }) {
     const updated = users.setDisplayName(req.user.id, displayName);
     logger.info(
       `Nom affiché modifié: ${req.user.displayName} (@${req.user.handle}) -> ${updated.displayName}`
+    );
+
+    res.json({ user: withAccountMeta(users.toSelf(updated), config) });
+  });
+
+  router.post('/password', requireUser, async (req, res) => {
+    const body = readObjectBody(req.body);
+    const currentPassword =
+      typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = validatePassword(body.newPassword);
+
+    const validCurrent = await verifyPassword(currentPassword, req.user.passwordHash);
+    if (!validCurrent) {
+      logger.alert(
+        `Mot de passe actuel incorrect pour ${req.user.displayName} (@${req.user.handle})`
+      );
+      throw new UnauthorizedError('Le mot de passe actuel est incorrect.');
+    }
+
+    const samePassword = await verifyPassword(newPassword, req.user.passwordHash);
+    if (samePassword) {
+      throw new AppError("Le nouveau mot de passe doit être différent de l'ancien.", {
+        status: 400,
+        code: 'same_password'
+      });
+    }
+
+    const passwordHash = await hashPassword(newPassword, config.bcryptRounds);
+    const updated = users.updatePassword(req.user.id, passwordHash);
+    setSessionCookie(res, signUserToken(updated, config), config);
+
+    logger.info(
+      `Mot de passe modifié: ${updated.displayName} (@${updated.handle}); autres sessions invalidées`
     );
 
     res.json({ user: withAccountMeta(users.toSelf(updated), config) });

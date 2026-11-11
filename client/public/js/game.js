@@ -742,6 +742,10 @@ function connectSocket() {
     showToast(error.message ?? 'Action refusée.', 'error');
   });
 
+  socket.on('session:expired', () => {
+    window.location.assign(loginUrlForCurrentPage());
+  });
+
   socket.on('game:cursor', receiveCursor);
 
   socket.on('game:clock', (payload) => {

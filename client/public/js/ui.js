@@ -213,6 +213,11 @@ function initSocial() {
     showToast('Une invitation a expiré.');
   });
 
+  socialSocket.on('session:expired', () => {
+    showToast('Session expirée. Reconnectez-vous.', 'error');
+    window.location.assign('/login');
+  });
+
   socialSocket.on('invite:resolved', (payload) => {
     if (payload.status === 'accepted' && payload.url) {
       window.location.assign(payload.url);

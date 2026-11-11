@@ -53,6 +53,13 @@ export function createUsersRepository(db) {
        updated_at = @changedAt
      WHERE id = @id`
   );
+  const updatePassword = db.prepare(
+    `UPDATE users SET
+       password_hash = @passwordHash,
+       session_version = session_version + 1,
+       updated_at = @updatedAt
+     WHERE id = @id`
+  );
   const searchUsers = db.prepare(
     `SELECT * FROM users
      WHERE (username LIKE @prefix COLLATE NOCASE
@@ -91,6 +98,11 @@ export function createUsersRepository(db) {
 
     setDisplayName(id, displayName, changedAt = new Date().toISOString()) {
       updateDisplayName.run({ id, displayName, changedAt });
+      return this.findById(id);
+    },
+
+    updatePassword(id, passwordHash, updatedAt = new Date().toISOString()) {
+      updatePassword.run({ id, passwordHash, updatedAt });
       return this.findById(id);
     },
 

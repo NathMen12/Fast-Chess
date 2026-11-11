@@ -75,4 +75,52 @@ form.addEventListener('submit', async (event) => {
   }
 });
 
+const passwordForm = document.getElementById('password-form');
+const currentPasswordInput = document.getElementById('settings-current-password');
+const newPasswordInput = document.getElementById('settings-new-password');
+const passwordConfirmationInput = document.getElementById('settings-password-confirmation');
+const passwordMessage = document.getElementById('settings-password-message');
+const passwordSubmit = document.getElementById('settings-password-submit');
+
+passwordForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  clearFormMessage(passwordMessage);
+
+  if (!passwordForm.reportValidity()) return;
+
+  if (newPasswordInput.value !== passwordConfirmationInput.value) {
+    setFormMessage(
+      passwordMessage,
+      'Les deux nouveaux mots de passe ne correspondent pas.',
+      'error'
+    );
+    passwordConfirmationInput.value = '';
+    passwordConfirmationInput.focus();
+    return;
+  }
+
+  setButtonBusy(passwordSubmit, true, 'Modification...');
+
+  try {
+    await api('/api/account/password', {
+      method: 'POST',
+      body: {
+        currentPassword: currentPasswordInput.value,
+        newPassword: newPasswordInput.value
+      }
+    });
+    showToast('Mot de passe modifié. Reconnexion des sessions...', 'success');
+    setTimeout(() => window.location.reload(), 600);
+  } catch (error) {
+    setFormMessage(passwordMessage, error.message, 'error');
+    if (error.status === 401) {
+      currentPasswordInput.value = '';
+      currentPasswordInput.focus();
+    } else {
+      newPasswordInput.focus();
+    }
+    setButtonBusy(passwordSubmit, false);
+  }
+});
+
 void loadAccount();

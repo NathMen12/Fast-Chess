@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startTestServer } from './helpers/server.js';
 import { createCookieJar, request } from './helpers/http.js';
+import { connectSocket, emitAck, waitForSocketEvent } from './helpers/socket.js';
 
 async function setup(t) {
   const server = await startTestServer();
@@ -107,4 +108,77 @@ test('valide le nom affiche et protege la route', async (t) => {
 
   const unauthorized = await request(server.baseUrl, '/api/account');
   assert.equal(unauthorized.status, 401);
+});
+
+test('change le mot de passe et invalide les autres sessions', async (t) => {
+  const server = await setup(t);
+  const jarA = createCookieJar();
+  await register(server, jarA, 'Nath');
+
+  const jarB = createCookieJar();
+  const loginB = await request(server.baseUrl, '/api/auth/login', {
+    method: 'POST',
+    body: { handle: 'nath', password: 'motdepasse123' },
+    jar: jarB
+  });
+  assert.equal(loginB.status, 200);
+
+  const socketB = await connectSocket(server.baseUrl, jarB);
+  t.after(() => socketB.close());
+
+  const before = server.users.findByHandle('nath');
+  assert.equal(before.sessionVersion, 0);
+
+  const wrong = await request(server.baseUrl, '/api/account/password', {
+    method: 'POST',
+    body: { currentPassword: 'mauvais', newPassword: 'nouveaumotdepasse' },
+    jar: jarA
+  });
+  assert.equal(wrong.status, 401);
+
+  const same = await request(server.baseUrl, '/api/account/password', {
+    method: 'POST',
+    body: { currentPassword: 'motdepasse123', newPassword: 'motdepasse123' },
+    jar: jarA
+  });
+  assert.equal(same.status, 400);
+  assert.equal(same.data.code, 'same_password');
+
+  const weak = await request(server.baseUrl, '/api/account/password', {
+    method: 'POST',
+    body: { currentPassword: 'motdepasse123', newPassword: 'court' },
+    jar: jarA
+  });
+  assert.equal(weak.status, 400);
+  assert.equal(weak.data.code, 'invalid_password');
+
+  const changed = await request(server.baseUrl, '/api/account/password', {
+    method: 'POST',
+    body: { currentPassword: 'motdepasse123', newPassword: 'nouveaumotdepasse' },
+    jar: jarA
+  });
+  assert.equal(changed.status, 200);
+  assert.equal(changed.data.user.sessionVersion, 1);
+
+  const sessionA = await request(server.baseUrl, '/api/auth/me', { jar: jarA });
+  assert.equal(sessionA.status, 200);
+  assert.equal(sessionA.data.user.handle, 'nath');
+
+  const sessionB = await request(server.baseUrl, '/api/auth/me', { jar: jarB });
+  assert.equal(sessionB.data.user, null);
+
+  const expired = waitForSocketEvent(socketB, 'session:expired', () => true, 3000);
+  socketB.emit('queue:join', { mode: 'training' }, () => {});
+  await expired;
+
+  const relog = await request(server.baseUrl, '/api/auth/login', {
+    method: 'POST',
+    body: { handle: 'nath', password: 'nouveaumotdepasse' }
+  });
+  assert.equal(relog.status, 200);
+
+  const row = server.db
+    .prepare('SELECT session_version FROM users WHERE username = ?')
+    .get('nath');
+  assert.equal(row.session_version, 1);
 });
