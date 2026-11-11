@@ -9,6 +9,7 @@ import { createUsersRouter } from './routes/users.js';
 import { createGamesRouter } from './routes/games.js';
 import { createFriendsRouter } from './routes/friends.js';
 import { createInvitesRouter } from './routes/invites.js';
+import { createAccountRouter } from './routes/account.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(here, '..');
@@ -135,6 +136,7 @@ export function createApp({
     createFriendsRouter({ users, friends, presence, notifications, logger })
   );
   app.use('/api/invites', createInvitesRouter({ inviteService, logger }));
+  app.use('/api/account', createAccountRouter({ config, users, logger }));
 
   app.get('/login', (req, res) => {
     if (req.user) {
@@ -182,6 +184,11 @@ export function createApp({
     res.sendFile(page('friends.html'));
   });
 
+  app.get('/settings', requirePageUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('settings.html'));
+  });
+
   app.get('/custom', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('custom.html'));
@@ -227,6 +234,7 @@ export function createApp({
         error: status >= 500 ? 'Erreur interne du serveur.' : error.message
       };
       if (status < 500 && error.code) payload.code = error.code;
+      if (status < 500 && error.details) payload.details = error.details;
       res.status(status).json(payload);
       return;
     }

@@ -85,6 +85,7 @@ Variables principales :
 - `QUEUE_BASE_RANGE`, `QUEUE_RANGE_STEP`, `QUEUE_RANGE_INTERVAL_SECONDS`,
   `QUEUE_MAX_RANGE` : élargissement de la tolérance de matchmaking.
 - `BOT_WORKERS`, `BOT_MOVE_DELAY_MS`, `BOT_MAX_THINK_MS` : réglages des bots.
+- `DISPLAY_NAME_COOLDOWN_DAYS` : délai entre deux changements de nom affiché (30 par défaut).
 
 ## Lancement
 
@@ -136,7 +137,8 @@ n'est modifié.
   tiret, underscore), affiché avec `@`. Il est définitif.
 - Nom affiché : libre, 2 à 30 caractères, visible en jeu, dans les amis et le classement.
   À l'inscription, l'identifiant est dérivé du nom affiché s'il n'est pas saisi
-  explicitement.
+  explicitement. Il est modifiable dans `/settings` au maximum une fois tous les 30 jours
+  (`DISPLAY_NAME_COOLDOWN_DAYS`).
 - Connexion par identifiant, avec ou sans `@`, insensible à la casse.
 - Mot de passe : 8 caractères minimum, 72 octets maximum, haché avec bcrypt.
 - Classement initial : 1200 points ELO.

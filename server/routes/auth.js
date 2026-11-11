@@ -4,6 +4,7 @@ import { clearSessionCookie, setSessionCookie } from '../auth/cookies.js';
 import { ensureGuestIdentity } from '../auth/middleware.js';
 import { signUserToken } from '../auth/tokens.js';
 import { validateLogin, validateRegistration } from '../auth/validation.js';
+import { withAccountMeta } from '../auth/account.js';
 import { ConflictError, UnauthorizedError } from '../utils/errors.js';
 import { createRateLimiter } from '../utils/rate-limit.js';
 
@@ -83,7 +84,7 @@ export function createAuthRouter({ config, users, logger }) {
 
   router.get('/me', (req, res) => {
     res.json({
-      user: req.user ? users.toSelf(req.user) : null,
+      user: req.user ? withAccountMeta(users.toSelf(req.user), config) : null,
       guest: Boolean(req.guest) && !req.user
     });
   });

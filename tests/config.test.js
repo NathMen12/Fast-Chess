@@ -17,6 +17,7 @@ test('charge une configuration valide avec les valeurs par defaut', () => {
   assert.equal(config.bots.workers, 2);
   assert.equal(config.bots.moveDelayMs, 450);
   assert.equal(config.bots.maxThinkMs, 900);
+  assert.equal(config.displayNameCooldownDays, 30);
   assert.equal(config.cookieSecure, false);
   assert.equal(config.trustProxy, false);
   assert.ok(Object.isFrozen(config));

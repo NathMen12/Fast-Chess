@@ -1,9 +1,10 @@
 export class ApiError extends Error {
-  constructor(message, { status = 0, code = null } = {}) {
+  constructor(message, { status = 0, code = null, details = null } = {}) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -38,7 +39,8 @@ export async function api(path, { method = 'GET', body, headers = {} } = {}) {
   if (!response.ok) {
     throw new ApiError(data?.error ?? 'La requête a échoué.', {
       status: response.status,
-      code: data?.code ?? null
+      code: data?.code ?? null,
+      details: data?.details ?? null
     });
   }
 

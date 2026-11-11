@@ -1,0 +1,23 @@
+.settings-section {
+  max-width: 42rem;
+  padding: var(--space-5);
+}
+
+.settings-section h2 {
+  font-size: 1.35rem;
+}
+
+.settings-section .hint {
+  display: block;
+  margin-bottom: var(--space-4);
+}
+
+.settings-section form {
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 520px) {
+  .settings-section {
+    padding: var(--space-4);
+  }
+}

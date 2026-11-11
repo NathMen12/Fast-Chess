@@ -60,15 +60,15 @@ export async function initHeader() {
     const session = await api('/api/auth/me');
     if (session?.user) {
       renderUser(slot, session.user);
-      ensureFriendsLink(true);
+      ensureAuthLinks(true);
       initSocial();
     } else {
       renderGuest(slot);
-      ensureFriendsLink(false);
+      ensureAuthLinks(false);
     }
   } catch {
     renderGuest(slot);
-    ensureFriendsLink(false);
+    ensureAuthLinks(false);
   }
 }
 
@@ -121,24 +121,45 @@ function initMobileMenu() {
   });
 }
 
-function ensureFriendsLink(loggedIn) {
+function ensureAuthLinks(loggedIn) {
   const list = document.querySelector('.site-nav__list');
   if (!list) return;
 
-  const existing = list.querySelector('.nav-friends');
-  if (!loggedIn) {
-    existing?.remove();
-    return;
-  }
-  if (existing) return;
+  const links = [
+    { className: 'nav-friends', href: '/friends', label: 'Amis' },
+    { className: 'nav-settings', href: '/settings', label: 'Paramètres' }
+  ];
 
-  const item = document.createElement('li');
-  item.className = 'nav-friends';
-  const link = element('a', '', 'Amis');
-  link.href = '/friends';
-  if (window.location.pathname === '/friends') link.setAttribute('aria-current', 'page');
-  item.append(link);
-  list.append(item);
+  for (const definition of links) {
+    const existing = list.querySelector(`.${definition.className}`);
+
+    if (!loggedIn) {
+      existing?.remove();
+      continue;
+    }
+
+    if (existing) {
+      const link = existing.querySelector('a');
+      if (link) {
+        if (window.location.pathname === definition.href) {
+          link.setAttribute('aria-current', 'page');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      }
+      continue;
+    }
+
+    const item = document.createElement('li');
+    item.className = definition.className;
+    const link = element('a', '', definition.label);
+    link.href = definition.href;
+    if (window.location.pathname === definition.href) {
+      link.setAttribute('aria-current', 'page');
+    }
+    item.append(link);
+    list.append(item);
+  }
 }
 
 let socialSocket = null;

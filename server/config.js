@@ -61,6 +61,7 @@ export function loadConfig(env = process.env) {
   const botWorkers = readInteger(env, 'BOT_WORKERS', 2, { min: 1, max: 4 }, issues);
   const botMoveDelayMs = readInteger(env, 'BOT_MOVE_DELAY_MS', 450, { min: 0, max: 5000 }, issues);
   const botMaxThinkMs = readInteger(env, 'BOT_MAX_THINK_MS', 900, { min: 100, max: 10000 }, issues);
+  const displayNameCooldownDays = readInteger(env, 'DISPLAY_NAME_COOLDOWN_DAYS', 30, { min: 1, max: 365 }, issues);
 
   const jwtSecret = readString(env, 'JWT_SECRET', '');
   if (jwtSecret.length < 32) {
@@ -105,6 +106,7 @@ export function loadConfig(env = process.env) {
       moveDelayMs: botMoveDelayMs,
       maxThinkMs: botMaxThinkMs
     }),
+    displayNameCooldownDays,
     cookieSecure: isProduction,
     trustProxy: isProduction ? 1 : false,
     staticMaxAge: isProduction ? '1h' : 0
