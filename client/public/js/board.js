@@ -15,6 +15,16 @@ const PROMOTION_OPTIONS = Object.freeze([
   { type: 'n', label: 'Cavalier' }
 ]);
 
+const PRELOADED_PIECE_IMAGES = ['w', 'b'].flatMap((color) =>
+  ['p', 'n', 'b', 'r', 'q', 'k'].map((type) => {
+    const image = new Image();
+    image.src = pieceAsset(color, type);
+    const ready = image.decode?.();
+    if (ready && typeof ready.catch === 'function') ready.catch(() => {});
+    return image;
+  })
+);
+
 function createElement(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -183,39 +193,131 @@ export class Board {
     return `translate(${x * 100}%, ${y * 100}%)`;
   }
 
+  createPieceRecord(piece) {
+    const wrapper = createElement('div', 'board__piece');
+    wrapper.dataset.square = piece.square;
+    wrapper.dataset.color = piece.color;
+    wrapper.dataset.type = piece.type;
+    wrapper.style.transform = this.transformForSquare(piece.square);
+
+    const image = createElement('img', 'board__piece-img');
+    image.src = pieceAsset(piece.color, piece.type);
+    image.alt = pieceLabel(piece.color, piece.type);
+    image.draggable = false;
+    image.loading = 'eager';
+    image.decoding = 'async';
+    wrapper.append(image);
+
+    return {
+      element: wrapper,
+      image,
+      square: piece.square,
+      color: piece.color,
+      type: piece.type
+    };
+  }
+
+  updatePieceRecord(record, piece) {
+    record.color = piece.color;
+    record.type = piece.type;
+    record.square = piece.square;
+    record.element.dataset.square = piece.square;
+    record.element.dataset.color = piece.color;
+    record.element.dataset.type = piece.type;
+    record.image.src = pieceAsset(piece.color, piece.type);
+    record.image.alt = pieceLabel(piece.color, piece.type);
+  }
+
   renderPieces() {
     let pieces;
     try {
       pieces = parseFenPlacement(this.state.fen);
     } catch {
-      this.piecesElement.replaceChildren();
+      for (const record of this.pieces.values()) record.element.remove();
       this.pieces.clear();
       return;
     }
 
-    const fragment = document.createDocumentFragment();
-    this.pieces = new Map();
+    const target = new Map(pieces.map((piece) => [piece.square, piece]));
 
-    for (const piece of pieces) {
-      const wrapper = createElement('div', 'board__piece');
-      wrapper.dataset.square = piece.square;
-      wrapper.dataset.color = piece.color;
-      wrapper.dataset.type = piece.type;
-      wrapper.style.transform = this.transformForSquare(piece.square);
-
-      const image = createElement('img', 'board__piece-img');
-      image.src = pieceAsset(piece.color, piece.type);
-      image.alt = pieceLabel(piece.color, piece.type);
-      image.draggable = false;
-      image.loading = 'eager';
-      image.decoding = 'async';
-      wrapper.append(image);
-
-      fragment.append(wrapper);
-      this.pieces.set(piece.square, { element: wrapper, image, ...piece });
+    for (const [square, record] of [...this.pieces.entries()]) {
+      if (target.has(square)) continue;
+      record.element.remove();
+      this.pieces.delete(square);
     }
 
-    this.piecesElement.replaceChildren(fragment);
+    for (const piece of pieces) {
+      let record = this.pieces.get(piece.square);
+      if (!record) {
+        record = this.createPieceRecord(piece);
+        this.piecesElement.append(record.element);
+        this.pieces.set(piece.square, record);
+        continue;
+      }
+
+      if (record.color !== piece.color || record.type !== piece.type) {
+        this.updatePieceRecord(record, piece);
+      } else {
+        record.element.dataset.square = piece.square;
+        record.element.style.transform = this.transformForSquare(piece.square);
+      }
+    }
+
+    for (const record of this.pieces.values()) {
+      record.element.style.transform = this.transformForSquare(record.square);
+    }
+  }
+
+  movePieceRecord(from, to, promotion = null) {
+    const record = this.pieces.get(from);
+    if (!record) return null;
+
+    this.pieces.delete(from);
+    record.square = to;
+    record.element.dataset.square = to;
+    record.element.classList.remove('is-moving', 'is-dragging');
+    record.element.style.transition = '';
+    record.element.style.transform = this.transformForSquare(to);
+
+    if (promotion) {
+      record.type = promotion;
+      record.element.dataset.type = promotion;
+      record.image.src = pieceAsset(record.color, promotion);
+      record.image.alt = pieceLabel(record.color, promotion);
+    }
+
+    this.pieces.set(to, record);
+    return record;
+  }
+
+  removePieceRecord(square) {
+    const record = this.pieces.get(square);
+    if (!record) return;
+    record.element.remove();
+    this.pieces.delete(square);
+  }
+
+  castlingRookSquares(move) {
+    if (!move.flags?.includes('k') && !move.flags?.includes('q')) return null;
+    const rank = move.color === 'w' ? '1' : '8';
+    return {
+      from: move.flags.includes('k') ? `h${rank}` : `a${rank}`,
+      to: move.flags.includes('k') ? `f${rank}` : `d${rank}`
+    };
+  }
+
+  applyMoveToRecords(move) {
+    if (move.captured) {
+      const capturedSquare = move.flags?.includes('e')
+        ? `${move.to[0]}${move.from[1]}`
+        : move.to;
+      this.removePieceRecord(capturedSquare);
+    }
+
+    this.movePieceRecord(move.from, move.to, move.promotion ?? null);
+
+    const rook = this.castlingRookSquares(move);
+    if (rook) this.movePieceRecord(rook.from, rook.to);
   }
 
   renderHighlights() {
@@ -324,6 +426,7 @@ export class Board {
       this.state.turn = options.turn ?? (move.color === 'w' ? 'b' : 'w');
       this.state.lastMove = { from: move.from, to: move.to, color: move.color, san: move.san };
       this.state.checkSquare = options.checkSquare ?? null;
+      this.applyMoveToRecords(move);
       this.setBusy(false);
       this.renderPieces();
       this.renderHighlights();
@@ -345,20 +448,18 @@ export class Board {
   }
 
   animateCastlingRook(move) {
-    if (!move.flags?.includes('k') && !move.flags?.includes('q')) return;
+    const squares = this.castlingRookSquares(move);
+    if (!squares) return;
 
-    const rank = move.color === 'w' ? '1' : '8';
-    const from = move.flags.includes('k') ? `h${rank}` : `a${rank}`;
-    const to = move.flags.includes('k') ? `f${rank}` : `d${rank}`;
-    const rook = this.pieces.get(from);
+    const rook = this.pieces.get(squares.from);
     if (!rook) return;
 
     rook.element.classList.add('is-moving');
     rook.element.style.transition = 'none';
-    rook.element.style.transform = this.transformForSquare(from);
+    rook.element.style.transform = this.transformForSquare(squares.from);
     void rook.element.offsetWidth;
     rook.element.style.transition = '';
-    rook.element.style.transform = this.transformForSquare(to);
+    rook.element.style.transform = this.transformForSquare(squares.to);
   }
 
   finalizeAnimation() {
