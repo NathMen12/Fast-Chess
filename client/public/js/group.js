@@ -21,6 +21,7 @@ const accessTab = document.getElementById('access-tab');
 
 let group = null;
 let members = [];
+let puzzles = [];
 let currentUser = null;
 let currentTab = 'dashboard';
 let renderedTab = null;
@@ -523,7 +524,7 @@ async function renderPuzzles(token = sectionToken) {
   content.replaceChildren(toolbar);
 
   const list = element('div', 'group-list-rows');
-  const puzzles = data.puzzles ?? [];
+  puzzles = data.puzzles ?? [];
 
   if (puzzles.length === 0) {
     list.append(empty('Aucun problème pour ce groupe pour le moment.'));
@@ -531,6 +532,7 @@ async function renderPuzzles(token = sectionToken) {
 
   for (const puzzle of puzzles) {
     const row = element('div', 'group-game');
+    row.dataset.puzzleId = puzzle.id;
     const main = element('div', 'group-game__main');
     const meta = element('span', 'group-game__meta', [
       PUZZLE_LEVEL_LABELS[puzzle.level] ?? puzzle.level,
@@ -540,15 +542,185 @@ async function renderPuzzles(token = sectionToken) {
     main.append(element('strong', 'group-game__title', puzzle.title), meta);
 
     const badge = element('span', `group-badge${puzzle.myStatus === 'solved' ? ' group-badge--rated' : ''}`, PUZZLE_STATUS_LABELS[puzzle.myStatus] ?? 'Non commencé');
-    const actions = element('div', 'group-game__actions');
+    const actions = element('div', 'group-game__actions group-puzzle-actions');
     const open = element('a', 'button button--ghost button--small', 'Résoudre');
     open.href = puzzle.shareToken ? `/p/${encodeURIComponent(puzzle.shareToken)}` : `/problems/${encodeURIComponent(puzzle.id)}`;
     actions.append(open);
+    if (puzzle.canManage) {
+      actions.append(
+        button('Suivi', 'button button--ghost button--small', 'view-puzzle'),
+        button('Modifier', 'button button--ghost button--small', 'edit-puzzle'),
+        button('Réinit. essais', 'button button--ghost button--small', 'reset-puzzle-attempts'),
+        button('Supprimer', 'button button--danger button--small', 'delete-puzzle')
+      );
+    }
     row.append(main, badge, actions);
     list.append(row);
   }
 
   content.append(card('Problèmes du groupe', list));
+}
+
+async function openPuzzleSummary(puzzle) {
+  try {
+    const data = await api(`/api/puzzles/${encodeURIComponent(puzzle.id)}/attempts-summary`);
+    const dialog = element('dialog', 'modal');
+    const panel = element('div', 'modal__panel');
+    panel.append(
+      element('h2', 'modal__title', `Suivi : ${puzzle.title}`),
+      element(
+        'p',
+        'modal__text',
+        `${data.totals?.users ?? 0} joueur(s) · ${data.totals?.solved ?? 0} réussite(s) · ${data.totals?.failed ?? 0} échec(s) · ${data.totals?.abandoned ?? 0} abandon(s)`
+      )
+    );
+    const list = element('div', 'group-list-rows');
+    const attempts = data.attempts ?? [];
+    if (attempts.length === 0) {
+      list.append(empty('Aucun essai enregistré pour ce problème.'));
+    }
+    for (const item of attempts) {
+      const row = element('div', 'group-game');
+      const main = element('div', 'group-game__main');
+      main.append(
+        element('strong', 'group-game__title', item.displayName ?? `Joueur ${item.userId}`),
+        element(
+          'span',
+          'group-game__meta',
+          `${item.attempts} essai(s) · ${PUZZLE_STATUS_LABELS[item.status] ?? item.status}`
+        )
+      );
+      row.append(main);
+      list.append(row);
+    }
+    const actions = element('div', 'modal__actions');
+    const closeButton = element('button', 'button button--ghost', 'Fermer');
+    closeButton.type = 'button';
+    const close = () => {
+      if (dialog.open) dialog.close();
+      dialog.remove();
+    };
+    closeButton.addEventListener('click', close);
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      close();
+    });
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) close();
+    });
+    actions.append(closeButton);
+    panel.append(list, actions);
+    dialog.append(panel);
+    document.body.append(dialog);
+    dialog.showModal();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function openEditPuzzleDialog(puzzle) {
+  const levelOptions = Object.entries(PUZZLE_LEVEL_LABELS).map(([value, label]) => ({
+    value,
+    label
+  }));
+  const values = await openDialog({
+    title: `Modifier ${puzzle.title}`,
+    confirmLabel: 'Enregistrer',
+    fields: [
+      {
+        name: 'title',
+        label: 'Titre',
+        value: puzzle.title,
+        minLength: 2,
+        maxLength: 80
+      },
+      {
+        name: 'theme',
+        label: 'Thème',
+        value: puzzle.theme ?? '',
+        maxLength: 60,
+        required: false
+      },
+      {
+        name: 'level',
+        label: 'Niveau',
+        type: 'select',
+        options: levelOptions,
+        value: puzzle.level
+      },
+      {
+        name: 'fen',
+        label: 'Position FEN',
+        type: 'textarea',
+        value: puzzle.fen
+      },
+      {
+        name: 'solution',
+        label: 'Solution (coups UCI séparés par des espaces)',
+        type: 'textarea',
+        value: (puzzle.solution ?? []).join(' ')
+      }
+    ]
+  });
+  if (!values) return;
+  const token = sectionToken;
+
+  try {
+    await api(`/api/puzzles/${encodeURIComponent(puzzle.id)}`, {
+      method: 'PATCH',
+      body: {
+        title: values.title.trim(),
+        theme: values.theme.trim(),
+        level: values.level,
+        fen: values.fen.trim(),
+        solution: values.solution.trim().split(/\s+/).filter(Boolean)
+      }
+    });
+    showToast('Problème modifié.', 'success');
+    if (token === sectionToken) await renderPuzzles(token);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function deletePuzzle(puzzle) {
+  const confirmed = await confirmAction({
+    title: 'Supprimer ce problème',
+    message: `${puzzle.title} et tous ses essais seront supprimés définitivement.`,
+    confirmLabel: 'Supprimer',
+    danger: true
+  });
+  if (!confirmed) return;
+  const token = sectionToken;
+
+  try {
+    await api(`/api/puzzles/${encodeURIComponent(puzzle.id)}`, { method: 'DELETE' });
+    showToast('Problème supprimé.', 'success');
+    if (token === sectionToken) await renderPuzzles(token);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function resetPuzzleAttempts(puzzle) {
+  const confirmed = await confirmAction({
+    title: 'Réinitialiser les essais',
+    message: `Tous les essais enregistrés pour ${puzzle.title} seront supprimés.`,
+    confirmLabel: 'Réinitialiser',
+    danger: true
+  });
+  if (!confirmed) return;
+  const token = sectionToken;
+
+  try {
+    await api(`/api/puzzles/${encodeURIComponent(puzzle.id)}/attempts/reset`, {
+      method: 'POST'
+    });
+    showToast('Essais réinitialisés.', 'success');
+    if (token === sectionToken) await renderPuzzles(token);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
 }
 
 function renderSettings() {
@@ -581,13 +753,7 @@ function renderSettings() {
     ['queen', 'Dame'],
     ['king', 'Roi'],
     ['bishop', 'Fou'],
-    ['pawn', 'Pion'],
-    ['crown', 'Couronne'],
-    ['shield', 'Bouclier'],
-    ['star', 'Étoile'],
-    ['flame', 'Flamme'],
-    ['trophy', 'Trophée'],
-    ['team', 'Équipe']
+    ['pawn', 'Pion']
   ];
   for (const [value, label] of icons) {
     const option = element('option', '', label);
@@ -636,18 +802,20 @@ function renderSettings() {
   allowPublicPuzzles.name = 'allowPublicPuzzles';
   allowPublicPuzzles.type = 'checkbox';
   allowPublicPuzzles.checked = Boolean(group.allowPublicPuzzles);
-  const allowPublicWrapper = element('div', 'field');
-  const allowPublicLabel = element('label', '', 'Problèmes publics');
-  allowPublicLabel.htmlFor = allowPublicPuzzles.id;
-  allowPublicWrapper.append(
-    allowPublicLabel,
-    allowPublicPuzzles,
+  const allowPublicWrapper = element('div', 'field field--checkbox');
+  const allowPublicRow = element('label', 'checkbox-row');
+  allowPublicRow.htmlFor = allowPublicPuzzles.id;
+  const allowPublicText = element('span', 'checkbox-row__text');
+  allowPublicText.append(
+    element('strong', '', 'Problèmes publics'),
     element(
       'span',
       'hint',
       'Les membres du groupe, y compris les accès groupe, peuvent ouvrir les problèmes publics depuis l’onglet Problèmes.'
     )
   );
+  allowPublicRow.append(allowPublicPuzzles, allowPublicText);
+  allowPublicWrapper.append(allowPublicRow);
 
   const message = element('p', 'form-message');
   message.id = 'group-settings-message';
@@ -818,6 +986,14 @@ function openDialog({ title, text = '', fields = [], confirmLabel = 'Confirmer',
           if (option.value === field.value) node.selected = true;
           input.append(node);
         }
+      } else if (field.type === 'textarea') {
+        input = element('textarea');
+        input.id = id;
+        input.name = field.name;
+        input.rows = 3;
+        input.value = field.value ?? '';
+        if (field.maxLength) input.maxLength = field.maxLength;
+        if (field.placeholder) input.placeholder = field.placeholder;
       } else {
         input = element('input');
         input.id = id;
@@ -1207,6 +1383,8 @@ async function handleAction(action, row) {
   const memberId = Number(row?.dataset.memberId ?? 0);
   const member = members.find((item) => item.memberId === memberId);
   const gameId = row?.dataset.gameId ?? '';
+  const puzzleId = row?.dataset.puzzleId ?? '';
+  const puzzle = puzzles.find((item) => item.id === puzzleId);
 
   if (action === 'create-game') return openCreateGameDialog();
   if (action === 'create-access') return openCreateAccessDialog();
@@ -1232,6 +1410,22 @@ async function handleAction(action, row) {
   if (action === 'regenerate-code') return regenerateJoinCode();
   if (action === 'delete-group') return deleteGroup();
   if (action === 'leave-group') return leaveGroup();
+  if (action === 'view-puzzle') {
+    if (puzzle) await openPuzzleSummary(puzzle);
+    return;
+  }
+  if (action === 'edit-puzzle') {
+    if (puzzle) await openEditPuzzleDialog(puzzle);
+    return;
+  }
+  if (action === 'delete-puzzle') {
+    if (puzzle) await deletePuzzle(puzzle);
+    return;
+  }
+  if (action === 'reset-puzzle-attempts') {
+    if (puzzle) await resetPuzzleAttempts(puzzle);
+    return;
+  }
   if (!member) return;
 
   if (action === 'edit-elo') return openEloDialog(member);
@@ -1329,7 +1523,7 @@ async function loadGroup() {
 document.addEventListener('click', (event) => {
   const target = event.target.closest('[data-action]');
   if (!target) return;
-  const row = target.closest('[data-member-id], [data-game-id]');
+  const row = target.closest('[data-member-id], [data-game-id], [data-puzzle-id]');
   void handleAction(target.dataset.action, row);
 });
 

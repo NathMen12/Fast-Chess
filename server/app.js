@@ -49,6 +49,7 @@ export function createApp({
   puzzleService,
   puzzleGeneration,
   puzzleGenerationPool,
+  catalogImport,
   botPool
 }) {
   if (!config) throw new Error('createApp: configuration manquante.');
@@ -189,7 +190,9 @@ export function createApp({
             lastResult: puzzleGeneration.lastResult ?? null,
             stats: typeof puzzleGenerationPool?.stats === 'function' ? puzzleGenerationPool.stats() : null
           }
-        : null
+        : null,
+      catalogImport:
+        typeof catalogImport?.status === 'function' ? catalogImport.status() : null
     });
   });
 

@@ -23,13 +23,7 @@ const PRESET_ICONS = new Set([
   'queen',
   'king',
   'bishop',
-  'pawn',
-  'crown',
-  'shield',
-  'star',
-  'flame',
-  'trophy',
-  'team'
+  'pawn'
 ]);
 
 function readObjectBody(body) {

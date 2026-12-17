@@ -36,6 +36,7 @@ export async function startTestServer(overrides = {}) {
     puzzleService: services.puzzleService,
     puzzleGeneration: services.puzzleGeneration,
     puzzleGenerationPool: services.puzzleGenerationPool,
+    catalogImport: services.catalogImport,
     botPool: services.botPool
   });
 

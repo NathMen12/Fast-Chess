@@ -62,6 +62,27 @@ test('configure trust proxy par variable d environnement', () => {
   assert.throws(() => loadConfig(baseEnv({ TRUST_PROXY: 'proxy' })), ConfigError);
 });
 
+test('configure l import automatique du catalogue Lichess', () => {
+  const testConfig = loadConfig(baseEnv());
+  assert.equal(testConfig.puzzleCatalog.autoImport, false);
+  assert.equal(testConfig.puzzleCatalog.perLevel, 1000);
+
+  const devConfig = loadConfig(
+    baseEnv({
+      NODE_ENV: 'development',
+      LICHESS_AUTO_IMPORT: 'false',
+      LICHESS_PUZZLE_PER_LEVEL: '250',
+      LICHESS_PUZZLE_URL: 'https://example.test/puzzles.csv.zst'
+    })
+  );
+  assert.equal(devConfig.puzzleCatalog.autoImport, false);
+  assert.equal(devConfig.puzzleCatalog.perLevel, 250);
+  assert.equal(devConfig.puzzleCatalog.url, 'https://example.test/puzzles.csv.zst');
+
+  const enabled = loadConfig(baseEnv({ LICHESS_AUTO_IMPORT: 'true' }));
+  assert.equal(enabled.puzzleCatalog.autoImport, true);
+});
+
 test('refuse une fourchette de matchmaking incoherente', () => {
   assert.throws(
     () => loadConfig(baseEnv({ QUEUE_BASE_RANGE: '500', QUEUE_MAX_RANGE: '100' })),

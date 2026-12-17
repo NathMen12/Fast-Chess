@@ -1,5 +1,31 @@
 [
   {
+    "version": "1.2.7",
+    "date": "2026-12-17",
+    "title": "Transitions, catalogue Lichess fiable et interface personnalisée",
+    "added": [
+      "Animations d’entrée et de sortie entre les pages, avec apparition progressive des boutons et contenus dynamiques.",
+      "Téléchargement et import automatiques du catalogue Lichess en arrière-plan au démarrage du serveur.",
+      "Modération des problèmes de groupe : modification, suppression, suivi des essais et réinitialisation des essais.",
+      "Panneau de pendule avec le temps des deux joueurs sur le côté droit de la partie.",
+      "Refonte complète de la page Personnalisée et harmonisation de la salle d’attente."
+    ],
+    "improved": [
+      "Navigation identique sur toutes les pages ; le lien Changelog est déplacé dans le pied de page.",
+      "Le catalogue Lichess n’importe plus que les problèmes qui se terminent par un échec et mat.",
+      "Les problèmes de mat en deux coups demandent la ligne complète jusqu’au mat.",
+      "Le nombre de coups affiché correspond désormais aux coups joueur dans l’éditeur et dans les problèmes.",
+      "La numérotation des coups suit le trait et le numéro de coup de la position FEN.",
+      "La case à cocher Problèmes publics utilise un contrôle compact et lisible."
+    ],
+    "fixed": [
+      "Le message Mauvais coup disparaît après Réessayer.",
+      "Les problèmes Lichess ou intégrés qui ne mettaient pas le roi en mat sont corrigés ou retirés.",
+      "Les icônes de groupe Couronne, Bouclier, Étoile, Flamme, Trophée et Équipe sont retirées.",
+      "Les compteurs de coups et l’objectif des problèmes sont cohérents avec leur ligne de solution."
+    ]
+  },
+  {
     "version": "1.2.6",
     "date": "2026-12-17",
     "title": "Sécurité, stabilité et fiabilité",

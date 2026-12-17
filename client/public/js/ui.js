@@ -1,6 +1,7 @@
 import { io } from '/socket.io/socket.io.esm.min.js';
 import { api } from './api.js';
 import './version.js';
+import './page-transitions.js';
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -138,22 +139,40 @@ function ensureNavLinks(loggedIn, isAdmin = false, isGroupOnly = false) {
 
   const links = [
     {
-      className: 'nav-changelog',
-      href: '/changelog',
-      label: 'Changelog',
-      authOnly: false
+      className: 'nav-home',
+      href: '/',
+      label: 'Accueil',
+      groupOnlyHidden: true
+    },
+    {
+      className: 'nav-training',
+      href: '/training',
+      label: 'Entraînement',
+      groupOnlyHidden: true
+    },
+    {
+      className: 'nav-problems',
+      href: '/problems',
+      label: 'Problèmes',
+      groupOnlyHidden: true
+    },
+    {
+      className: 'nav-ranked',
+      href: '/ranked',
+      label: 'Classé',
+      groupOnlyHidden: true
+    },
+    {
+      className: 'nav-custom',
+      href: '/custom',
+      label: 'Personnalisée',
+      groupOnlyHidden: true
     },
     {
       className: 'nav-groups',
       href: '/groups',
       label: 'Groupes',
       authOnly: true
-    },
-    {
-      className: 'nav-problems',
-      href: '/problems',
-      label: 'Problèmes',
-      authOnly: false
     },
     {
       className: 'nav-leaderboard',
@@ -187,9 +206,6 @@ function ensureNavLinks(loggedIn, isAdmin = false, isGroupOnly = false) {
       (link) => link.getAttribute('href') === definition.href
     );
     const existing = byClass ?? byHref?.closest('li') ?? null;
-    if (existing && !existing.classList.contains(definition.className)) {
-      existing.classList.add(definition.className);
-    }
     let allowed = true;
 
     if (definition.adminOnly) {
@@ -198,6 +214,8 @@ function ensureNavLinks(loggedIn, isAdmin = false, isGroupOnly = false) {
       allowed = loggedIn && !isGroupOnly;
     } else if (definition.authOnly) {
       allowed = loggedIn;
+    } else if (definition.groupOnlyHidden) {
+      allowed = !isGroupOnly;
     }
 
     if (!allowed) {
@@ -205,45 +223,30 @@ function ensureNavLinks(loggedIn, isAdmin = false, isGroupOnly = false) {
       continue;
     }
 
-    if (existing) {
-      const link = existing.querySelector('a');
-      if (link) {
-        if (window.location.pathname === definition.href) {
-          link.setAttribute('aria-current', 'page');
-        } else {
-          link.removeAttribute('aria-current');
-        }
-      }
-      continue;
+    let item = existing;
+    if (!item) {
+      item = document.createElement('li');
+      const link = element('a', '', definition.label);
+      link.href = definition.href;
+      item.append(link);
     }
-
-    const item = document.createElement('li');
     item.className = definition.className;
-    const link = element('a', '', definition.label);
-    link.href = definition.href;
-    if (window.location.pathname === definition.href) {
-      link.setAttribute('aria-current', 'page');
+    const link = item.querySelector('a');
+    if (link) {
+      if (link.getAttribute('href') !== definition.href) link.setAttribute('href', definition.href);
+      if (window.location.pathname === definition.href) {
+        link.setAttribute('aria-current', 'page');
+      } else {
+        link.removeAttribute('aria-current');
+      }
     }
-    item.append(link);
     list.append(item);
   }
 
-  if (loggedIn && isGroupOnly) {
-    const hiddenHrefs = new Set([
-      '/',
-      '/training',
-      '/ranked',
-      '/custom',
-      '/leaderboard',
-      '/friends',
-      '/settings',
-      '/profile'
-    ]);
-    for (const link of [...list.querySelectorAll('a')]) {
-      if (hiddenHrefs.has(link.getAttribute('href'))) {
-        link.closest('li')?.remove();
-      }
-    }
+  const knownHrefs = new Set(links.map((definition) => definition.href));
+  for (const item of [...list.children]) {
+    const link = item.querySelector('a');
+    if (!link || !knownHrefs.has(link.getAttribute('href'))) item.remove();
   }
 }
 

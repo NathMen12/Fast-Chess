@@ -48,6 +48,7 @@ const app = createApp({
   puzzleService: services.puzzleService,
   puzzleGeneration: services.puzzleGeneration,
   puzzleGenerationPool: services.puzzleGenerationPool,
+  catalogImport: services.catalogImport,
   botPool: services.botPool
 });
 const server = http.createServer(app);
@@ -71,6 +72,7 @@ server.listen(config.port, config.host, () => {
   const displayHost = config.host === '0.0.0.0' ? 'localhost' : config.host;
   logger.info(`Fast Chess démarre sur http://${displayHost}:${config.port} (${config.nodeEnv})`);
   logger.info(`Base de données: ${config.dbPath}`);
+  services.catalogImport?.start();
 });
 
 let shuttingDown = false;

@@ -94,6 +94,9 @@ Variables principales :
   configurer d'admin.
 - `TRUST_PROXY` : nombre de proxies de confiance ou `false` si le serveur est exposé
   directement. Par défaut `1` en production et `false` en développement.
+- `LICHESS_AUTO_IMPORT`, `LICHESS_PUZZLE_PER_LEVEL` : téléchargement et import automatiques
+  du catalogue Lichess en arrière-plan au démarrage (`true` et `1000` par défaut hors test).
+  `LICHESS_PUZZLE_URL` et `LICHESS_PUZZLE_FILE` permettent de changer la source ou le cache.
 
 ## Lancement
 
@@ -137,7 +140,8 @@ Accessible sans compte. Le créateur obtient un code de six caractères et un li
 d'invitation. Il choisit la couleur, la cadence et peut charger une partie de bot non
 terminée; sa couleur suit alors celle de la partie chargée. Les réglages sont modifiables
 tant que l'adversaire n'a pas rejoint. Un invité est affiché `Anonymous Player`. Aucun ELO
-n'est modifié.
+n'est modifié. La page propose un sélecteur visuel des pièces, des tuiles de cadence et une
+salle d'attente harmonisée.
 
 ## Comptes et identité
 
@@ -209,6 +213,9 @@ n'est modifié.
 - Les comptes `is_group_only` n’accèdent qu’aux problèmes de leur groupe. Le paramètre de
   groupe `allowPublicPuzzles` permet d’ouvrir les problèmes publics aux membres depuis
   l’onglet Problèmes du groupe.
+- Les icônes prédéfinies de groupe sont les six pièces (cavalier, tour, dame, roi, fou, pion)
+  ou une image personnalisée. Le créateur d’un problème de groupe et les managers du groupe
+  peuvent modifier, supprimer, consulter le suivi et réinitialiser les essais d’un problème.
 - API principales : `GET/POST /api/groups`, `POST /api/groups/join`,
   `GET/PATCH/DELETE /api/groups/:id`, `GET /api/groups/:id/members`,
   `GET /api/groups/:id/leaderboard`, `GET/POST /api/groups/:id/games`,
@@ -235,7 +242,8 @@ n'est modifié.
   interpolation côté client avec `requestAnimationFrame`, demi-transparent avec nom. Les
   curseurs ne sont enregistrés que pour les parties de groupe où les spectateurs les
   utilisent.
-- Pendules serveur synchronisées chaque seconde, avec alerte visuelle sous 20 secondes.
+- Pendules serveur synchronisées chaque seconde, avec alerte visuelle sous 20 secondes. Le
+  panneau latéral affiche les temps des deux joueurs, en plus des horloges des bandeaux.
 - Abandon avec confirmation. Une déconnexion laisse 30 secondes de reconnexion; au-delà,
   forfait automatique. Si les deux joueurs sont déconnectés, la partie est annulée.
 
@@ -332,9 +340,12 @@ node scripts/import-lichess-puzzles.mjs --file data/lichess/lichess_db_puzzle.cs
 ```
 
 Le script télécharge si besoin le catalogue Lichess, le met en cache dans `data/lichess/`,
-convertit chaque position et importe jusqu'à 1000 problèmes par difficulté. Les options
-`--per-level`, `--levels`, `--file`, `--overwrite` et `--backfill` permettent de piloter l'import.
-`--backfill` met à jour les métadonnées de mat (`mate_in`, `kind`) des problèmes déjà importés.
+convertit chaque position et importe jusqu’à 1000 problèmes par difficulté. Seuls les
+problèmes dont la ligne se termine par un échec et mat sont conservés ; les imports existants
+non conformes sont supprimés lors de la revalidation. Les options `--per-level`, `--levels`,
+`--file`, `--overwrite` et `--backfill` permettent de piloter l’import. `--backfill` met à
+jour les métadonnées de mat (`mate_in`, `kind`) des problèmes déjà importés. Le serveur lance
+ce contrôle automatiquement en arrière-plan au démarrage.
 
 ## Organisation du projet
 

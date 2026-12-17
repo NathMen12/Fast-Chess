@@ -7,6 +7,7 @@ import { createGroupsRepository } from './db/groups.js';
 import { createPuzzlesRepository } from './db/puzzles.js';
 import { PuzzleService } from './puzzle-service.js';
 import { createPuzzleGenerationPool } from './puzzle-generation-pool.js';
+import { createCatalogImporter } from './catalog-import.js';
 import { createBotPool } from './bots/pool.js';
 import { GameService } from './game/game-service.js';
 import { Matchmaking } from './game/matchmaking.js';
@@ -243,6 +244,7 @@ export function createServices({ config, db, logger }) {
   };
 
   puzzleGeneration.start();
+  const catalogImport = createCatalogImporter({ config, logger });
 
   gameService.initialize();
 
@@ -265,10 +267,12 @@ export function createServices({ config, db, logger }) {
     puzzleService,
     puzzleGeneration,
     puzzleGenerationPool,
+    catalogImport,
     bootstrapAdmin() {
       return bootstrapAdminAccount({ config, users, logger });
     },
     async shutdown() {
+      catalogImport.stop();
       puzzleGeneration.stop();
       matchmaking.close();
       inviteService.close();

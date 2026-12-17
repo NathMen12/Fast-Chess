@@ -260,6 +260,53 @@ code {
   font: inherit;
 }
 
+.field input[type="checkbox"] {
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--sage-strong);
+  flex: 0 0 auto;
+}
+
+.field .checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.field .checkbox-row:hover {
+  border-color: var(--sage-strong);
+}
+
+.checkbox-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.checkbox-row__text strong {
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.checkbox-row__text .hint {
+  font-size: 0.82rem;
+}
+
 .field textarea {
   padding-block: var(--space-3);
   resize: vertical;

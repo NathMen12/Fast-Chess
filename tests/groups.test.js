@@ -112,6 +112,20 @@ test('cree un groupe, rejoint par code et applique les permissions', async (t) =
   assert.equal(leaderboard.data.members[1].groupElo, 1400);
 });
 
+test('refuse les icones de groupe retirees', async (t) => {
+  const server = await setup(t);
+  const alice = await register(server, 'Alice');
+
+  for (const icon of ['crown', 'shield', 'star', 'flame', 'trophy', 'team']) {
+    const response = await request(server.baseUrl, '/api/groups', {
+      method: 'POST',
+      body: groupBody({ name: `Groupe ${icon}`, icon }),
+      jar: alice.jar
+    });
+    assert.equal(response.status, 400);
+  }
+});
+
 test('protege le code, la connexion par code et les comptes de groupe', async (t) => {
   const server = await setup(t);
   const alice = await register(server, 'Alice');

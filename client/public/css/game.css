@@ -199,9 +199,8 @@
 
 .clock-panel {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  flex-direction: column;
+  gap: var(--space-2);
   margin-bottom: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--surface-ink);
@@ -218,11 +217,69 @@
   text-transform: uppercase;
 }
 
+.clock-panel__times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.clock-panel__times[hidden] {
+  display: none;
+}
+
+.clock-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid rgba(247, 240, 226, 0.16);
+  border-radius: var(--radius-xs);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.clock-side__label {
+  color: rgba(247, 240, 226, 0.55);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.clock-side__value {
+  color: var(--brass-soft);
+  font-family: var(--font-mono);
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-side.is-active {
+  border-color: var(--brass);
+  background: rgba(173, 135, 83, 0.22);
+}
+
+.clock-side.is-active .clock-side__value {
+  color: #fff8ea;
+  font-weight: 700;
+}
+
+.clock-side.is-low {
+  border-color: var(--danger);
+  background: rgba(135, 56, 50, 0.35);
+}
+
+.clock-side.is-low .clock-side__value {
+  color: #f0a8a2;
+}
+
 .clock-panel__value {
   color: var(--brass-soft);
   font-family: var(--font-mono);
   font-size: 1.3rem;
   font-variant-numeric: tabular-nums;
+}
+
+.clock-panel__value[hidden] {
+  display: none;
 }
 
 .game-status {
@@ -365,6 +422,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  margin-left: auto;
 }
 
 .player-clock {

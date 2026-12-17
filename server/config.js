@@ -88,6 +88,10 @@ export function loadConfig(env = process.env) {
   const puzzleGenerationBatchSize = readInteger(env, 'PUZZLE_GENERATION_BATCH_SIZE', 10, { min: 1, max: 100 }, issues);
   const puzzleGenerationAttempts = readInteger(env, 'PUZZLE_GENERATION_ATTEMPTS', 400, { min: 10, max: 10000 }, issues);
   const puzzleGenerationTimeoutMs = readInteger(env, 'PUZZLE_GENERATION_TIMEOUT_MS', 8000, { min: 500, max: 60000 }, issues);
+  const lichessAutoImport = readBoolean(env, 'LICHESS_AUTO_IMPORT', nodeEnv !== 'test');
+  const lichessPerLevel = readInteger(env, 'LICHESS_PUZZLE_PER_LEVEL', 1000, { min: 0, max: 1000 }, issues);
+  const lichessUrl = readString(env, 'LICHESS_PUZZLE_URL', '');
+  const lichessFile = readString(env, 'LICHESS_PUZZLE_FILE', '');
 
   const adminHandleInput = readString(env, 'ADMIN_HANDLE', '');
   const adminPassword = readString(env, 'ADMIN_PASSWORD', '');
@@ -173,6 +177,12 @@ export function loadConfig(env = process.env) {
       generationBatchSize: puzzleGenerationBatchSize,
       generationAttempts: puzzleGenerationAttempts,
       generationTimeoutMs: puzzleGenerationTimeoutMs
+    }),
+    puzzleCatalog: Object.freeze({
+      autoImport: lichessAutoImport,
+      perLevel: lichessPerLevel,
+      url: lichessUrl,
+      file: lichessFile
     }),
     displayNameCooldownDays,
     admin,

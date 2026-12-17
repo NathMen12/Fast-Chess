@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/static/css/board.css">
   <link rel="stylesheet" href="/static/css/game.css">
 </head>
-<body class="no-page-animation">
+<body>
   <header class="site-header">
     <div class="container site-header__inner">
       <a class="brand" href="/">
@@ -74,8 +74,18 @@
             <p id="game-subtitle">Chargement...</p>
           </div>
 
-          <div class="clock-panel">
+          <div class="clock-panel" id="clock-panel">
             <span class="clock-panel__label" id="clock-label">Pendule</span>
+            <div class="clock-panel__times" id="clock-times" hidden>
+              <div class="clock-side" data-clock-color="w">
+                <span class="clock-side__label">Blancs</span>
+                <strong class="clock-side__value" id="clock-white">--:--</strong>
+              </div>
+              <div class="clock-side" data-clock-color="b">
+                <span class="clock-side__label">Noirs</span>
+                <strong class="clock-side__value" id="clock-black">--:--</strong>
+              </div>
+            </div>
             <strong class="clock-panel__value" id="clock-value">Sans pendule</strong>
           </div>
 

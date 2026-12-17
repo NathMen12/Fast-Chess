@@ -78,6 +78,19 @@ export function createPuzzlesRepository(db) {
     `UPDATE puzzles SET kind = @kind, mate_in = @mateIn, theme = COALESCE(@theme, theme), updated_at = @updatedAt
      WHERE id = @id`
   );
+  const updatePuzzleContent = db.prepare(
+    `UPDATE puzzles SET
+       title = @title,
+       fen = @fen,
+       solution_json = @solutionJson,
+       level = @level,
+       theme = @theme,
+       kind = @kind,
+       mate_in = @mateIn,
+       updated_at = @updatedAt
+     WHERE id = @id`
+  );
+  const deleteAttemptsByPuzzle = db.prepare('DELETE FROM puzzle_attempts WHERE puzzle_id = @puzzleId');
   const deleteGeneratedOlderThan = db.prepare(
     `DELETE FROM puzzles
      WHERE id IN (
@@ -87,6 +100,10 @@ export function createPuzzlesRepository(db) {
        LIMIT @limit
      )`
   );
+  const listImported = db.prepare(
+    'SELECT * FROM puzzles WHERE external_id IS NOT NULL ORDER BY created_at ASC, id ASC'
+  );
+  const deleteById = db.prepare('DELETE FROM puzzles WHERE id = @id');
   const countGeneratedByLevel = db.prepare(
     `SELECT level, COUNT(*) AS total FROM puzzles WHERE generated = 1 GROUP BY level`
   );
@@ -192,6 +209,32 @@ export function createPuzzlesRepository(db) {
 
     findByExternalId(externalId) {
       return externalId ? findByExternalId.get({ externalId }) ?? null : null;
+    },
+
+    listImported() {
+      return listImported.all();
+    },
+
+    deleteById(id) {
+      return deleteById.run({ id }).changes > 0;
+    },
+
+    updatePuzzleContent(id, puzzle) {
+      return updatePuzzleContent.run({
+        id,
+        title: puzzle.title,
+        fen: puzzle.fen,
+        solutionJson: serializeSolution(puzzle.solution),
+        level: puzzle.level,
+        theme: puzzle.theme ?? null,
+        kind: puzzle.kind ?? null,
+        mateIn: puzzle.mateIn ?? null,
+        updatedAt: puzzle.updatedAt
+      }).changes;
+    },
+
+    deleteAttemptsForPuzzle(puzzleId) {
+      return deleteAttemptsByPuzzle.run({ puzzleId }).changes;
     },
 
     updateMetadata(id, { kind = null, mateIn = null, theme = null, updatedAt = null } = {}) {

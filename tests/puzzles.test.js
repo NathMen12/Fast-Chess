@@ -431,6 +431,144 @@ test('les comptes de groupe sont restreints aux problemes autorises', async (t) 
   assert.equal(allowedPuzzle.status, 200);
 });
 
+test('un mat en deux coups exige la ligne complete jusqu au mat', async (t) => {
+  const server = await startTestServer();
+  t.after(() => server.close());
+  const alice = await register(server, 'Alice');
+
+  const started = await request(server.baseUrl, '/api/puzzles/builtin-hard-1/attempts', {
+    method: 'POST',
+    jar: alice.jar,
+    body: {}
+  });
+  assert.equal(started.status, 201);
+  assert.equal(started.data.puzzle.movesToPlay, 2);
+
+  const key = await request(server.baseUrl, '/api/puzzles/builtin-hard-1/move', {
+    method: 'POST',
+    jar: alice.jar,
+    body: { move: { from: 'e8', to: 'e1' } }
+  });
+  assert.equal(key.status, 200);
+  assert.equal(key.data.status, 'correct');
+  assert.equal(key.data.reply, 'g1f2');
+
+  const mate = await request(server.baseUrl, '/api/puzzles/builtin-hard-1/move', {
+    method: 'POST',
+    jar: alice.jar,
+    body: { move: { from: 'e1', to: 'f1' } }
+  });
+  assert.equal(mate.status, 200);
+  assert.equal(mate.data.status, 'solved');
+  assert.equal(mate.data.attempt.moves.length, 3);
+});
+
+test('moderation des problemes de groupe', async (t) => {
+  const server = await startTestServer();
+  t.after(() => server.close());
+  const alice = await register(server, 'Alice');
+  const bob = await register(server, 'Bob');
+  const carol = await register(server, 'Carol');
+  const group = await createGroup(server, alice);
+
+  for (const member of [bob, carol]) {
+    await request(server.baseUrl, '/api/groups/join', {
+      method: 'POST',
+      jar: member.jar,
+      body: { code: group.joinCode }
+    });
+  }
+
+  const created = await request(server.baseUrl, '/api/puzzles', {
+    method: 'POST',
+    jar: bob.jar,
+    body: {
+      title: 'Probleme de Bob',
+      fen: '6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1',
+      level: 'very_easy',
+      theme: 'Mat',
+      solution: ['e1e8'],
+      groupId: group.id
+    }
+  });
+  assert.equal(created.status, 201);
+  const puzzleId = created.data.puzzle.id;
+
+  const memberList = await request(server.baseUrl, `/api/groups/${group.id}/puzzles`, {
+    jar: bob.jar
+  });
+  const bobPuzzle = memberList.data.puzzles.find((item) => item.id === puzzleId);
+  assert.equal(bobPuzzle.canManage, true);
+  assert.ok(Array.isArray(bobPuzzle.solution));
+
+  const carolList = await request(server.baseUrl, `/api/groups/${group.id}/puzzles`, {
+    jar: carol.jar
+  });
+  assert.equal(carolList.data.puzzles.find((item) => item.id === puzzleId).canManage, false);
+
+  const carolUpdate = await request(server.baseUrl, `/api/puzzles/${puzzleId}`, {
+    method: 'PATCH',
+    jar: carol.jar,
+    body: { title: 'Interdit' }
+  });
+  assert.equal(carolUpdate.status, 403);
+
+  const carolDelete = await request(server.baseUrl, `/api/puzzles/${puzzleId}`, {
+    method: 'DELETE',
+    jar: carol.jar
+  });
+  assert.equal(carolDelete.status, 403);
+
+  const started = await request(server.baseUrl, `/api/puzzles/${puzzleId}/attempts`, {
+    method: 'POST',
+    jar: carol.jar,
+    body: {}
+  });
+  assert.equal(started.status, 201);
+
+  const updated = await request(server.baseUrl, `/api/puzzles/${puzzleId}`, {
+    method: 'PATCH',
+    jar: bob.jar,
+    body: {
+      title: 'Probleme corrige',
+      theme: 'Mat',
+      level: 'easy',
+      fen: '6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1',
+      solution: ['e1e8']
+    }
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.data.puzzle.title, 'Probleme corrige');
+  assert.equal(updated.data.puzzle.level, 'easy');
+
+  const summary = await request(server.baseUrl, `/api/puzzles/${puzzleId}/attempts-summary`, {
+    jar: alice.jar
+  });
+  assert.equal(summary.status, 200);
+  assert.equal(summary.data.totals.users, 1);
+
+  const reset = await request(server.baseUrl, `/api/puzzles/${puzzleId}/attempts/reset`, {
+    method: 'POST',
+    jar: alice.jar
+  });
+  assert.equal(reset.status, 200);
+  assert.equal(reset.data.reset >= 1, true);
+
+  const afterReset = await request(server.baseUrl, `/api/puzzles/${puzzleId}/attempts-summary`, {
+    jar: alice.jar
+  });
+  assert.equal(afterReset.data.totals.users, 0);
+
+  const deleted = await request(server.baseUrl, `/api/puzzles/${puzzleId}`, {
+    method: 'DELETE',
+    jar: alice.jar
+  });
+  assert.equal(deleted.status, 204);
+
+  const missing = await request(server.baseUrl, `/api/puzzles/${puzzleId}`);
+  assert.equal(missing.status, 404);
+});
+
 test('expose l objectif de mat et le nombre de coups', async (t) => {
   const server = await startTestServer();
   t.after(() => server.close());

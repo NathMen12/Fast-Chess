@@ -315,11 +315,16 @@ function renderMoves(moves) {
     return;
   }
 
+  const fenParts = String(puzzle?.fen ?? '').trim().split(/\s+/);
+  const startTurn = fenParts[1] === 'b' ? 'b' : 'w';
+  let moveNumber = Number.parseInt(fenParts[5] ?? '1', 10) || 1;
+
   for (let index = 0; index < labels.length; index += 1) {
     const item = labels[index];
-    const moveNumber = Math.floor(index / 2) + 1;
-    const prefix = item.owner === 'opponent' ? `${moveNumber}...` : `${moveNumber}.`;
+    const color = index % 2 === 0 ? startTurn : startTurn === 'w' ? 'b' : 'w';
+    const prefix = color === 'w' ? `${moveNumber}.` : `${moveNumber}...`;
     moveList.append(element('li', '', `${prefix} ${item.san}`));
+    if (color === 'b') moveNumber += 1;
   }
 }
 
@@ -609,6 +614,7 @@ async function submitMove(move) {
 
 async function initBoard(data, options = {}) {
   document.querySelectorAll('.problem-login-note').forEach((node) => node.remove());
+  clearFormMessage(message);
   puzzle = data.puzzle;
   attempt = data.attempt;
   finished = attempt?.status === 'solved' || attempt?.status === 'failed' || attempt?.status === 'abandoned';
@@ -776,9 +782,11 @@ quitSessionButton.addEventListener('click', () => {
 
 retryButton.addEventListener('click', async () => {
   if (!puzzle) return;
+  clearFormMessage(message);
   setButtonBusy(retryButton, true, 'Recommencer...');
   try {
     finished = false;
+    board?.setBusy(false);
     const data = await api(`/api/puzzles/${encodeURIComponent(puzzle.id)}/attempts`, {
       method: 'POST',
       body: {}

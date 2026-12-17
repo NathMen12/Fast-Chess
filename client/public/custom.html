@@ -31,37 +31,90 @@
   </header>
 
   <main>
-    <div class="container">
-      <header class="training-header">
-        <div>
-          <span class="hero__eyebrow">Partie personnalisée</span>
+    <div class="container custom-page">
+      <header class="custom-hero">
+        <div class="custom-hero__copy">
+          <span class="hero__eyebrow">Table privée</span>
           <h1>Inviter un adversaire</h1>
-          <p>
-            Créez une salle, choisissez la cadence et partagez le lien. Aucun compte n'est
-            nécessaire, aucun classement ELO n'est modifié.
+          <p class="custom-hero__lead">
+            Ouvrez une salle privée, choisissez vos pièces et la cadence, puis partagez un simple
+            lien ou un code à six caractères. Aucun compte n’est nécessaire pour rejoindre.
           </p>
+          <ul class="custom-hero__tags" aria-label="Caractéristiques">
+            <li>Sans compte</li>
+            <li>Aucun ELO</li>
+            <li>Lien privé</li>
+          </ul>
+        </div>
+        <div class="custom-hero__visual" aria-hidden="true">
+          <div class="invite-preview">
+            <span class="invite-preview__label">Invitation</span>
+            <div class="invite-preview__board">
+              <img src="/assets/w_Knight.png" alt="">
+              <img src="/assets/b_King.png" alt="">
+            </div>
+            <strong class="invite-preview__code">ABC234</strong>
+            <span class="invite-preview__meta">Partie privée · 10+0</span>
+          </div>
         </div>
       </header>
 
       <p id="custom-message" class="form-message" role="alert" tabindex="-1" hidden></p>
 
-      <div class="custom-grid">
-        <section class="card custom-card" aria-labelledby="create-title">
-          <h2 id="create-title">Créer une partie</h2>
-          <form id="create-form" novalidate>
-            <div class="field">
-              <label for="color">Vos pièces</label>
-              <select id="color" name="color">
-                <option value="w">Blancs</option>
-                <option value="random">Aléatoire</option>
-                <option value="b">Noirs</option>
-              </select>
+      <div class="custom-layout">
+        <section class="card custom-panel custom-panel--create" aria-labelledby="create-title">
+          <header class="custom-panel__head">
+            <span class="custom-panel__index">01</span>
+            <div>
+              <h2 id="create-title">Créer une salle</h2>
+              <p class="hint">Choisissez vos pièces, la cadence et lancez l’invitation.</p>
             </div>
+          </header>
 
-            <div class="field">
-              <label for="time-control">Cadence</label>
-              <select id="time-control" name="time-control"></select>
-            </div>
+          <form id="create-form" novalidate>
+            <fieldset class="custom-fieldset">
+              <legend>Vos pièces</legend>
+              <div class="piece-choice" role="radiogroup" aria-label="Vos pièces">
+                <label class="piece-option">
+                  <input type="radio" name="color" value="w" checked>
+                  <span class="piece-option__body">
+                    <img src="/assets/w_King.png" alt="">
+                    <span class="piece-option__text">
+                      <strong>Blancs</strong>
+                      <small>Vous commencez</small>
+                    </span>
+                  </span>
+                </label>
+                <label class="piece-option">
+                  <input type="radio" name="color" value="random">
+                  <span class="piece-option__body">
+                    <span class="piece-option__split" aria-hidden="true">
+                      <img src="/assets/w_King.png" alt="">
+                      <img src="/assets/b_King.png" alt="">
+                    </span>
+                    <span class="piece-option__text">
+                      <strong>Aléatoire</strong>
+                      <small>Tirage au sort</small>
+                    </span>
+                  </span>
+                </label>
+                <label class="piece-option">
+                  <input type="radio" name="color" value="b">
+                  <span class="piece-option__body">
+                    <img src="/assets/b_King.png" alt="">
+                    <span class="piece-option__text">
+                      <strong>Noirs</strong>
+                      <small>L’adversaire commence</small>
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset class="custom-fieldset">
+              <legend>Cadence</legend>
+              <div class="time-choice" id="time-controls" role="radiogroup" aria-label="Cadence"></div>
+            </fieldset>
 
             <div class="field">
               <label for="seed-game">Charger une partie sauvegardée</label>
@@ -71,46 +124,72 @@
               <span class="hint" id="seed-help">Option disponible avec un compte.</span>
             </div>
 
-            <button class="button button--block" type="submit" id="create-submit">
-              Créer et obtenir le lien
+            <button class="button button--block custom-submit" type="submit" id="create-submit">
+              Créer la salle et obtenir le lien
             </button>
           </form>
         </section>
 
-        <section class="card custom-card" aria-labelledby="join-title">
-          <h2 id="join-title">Rejoindre une partie</h2>
-          <p class="hint">
-            Saisissez le code à six caractères transmis par le créateur de la partie.
-          </p>
-          <form id="join-form" novalidate>
-            <div class="field">
-              <label for="room-code">Code de la salle</label>
-              <input
-                id="room-code"
-                name="room-code"
-                type="text"
-                inputmode="text"
-                autocomplete="off"
-                autocapitalize="characters"
-                spellcheck="false"
-                maxlength="6"
-                pattern="[A-HJ-NP-Z2-9]{6}"
-                placeholder="ABC234"
-                required
-              >
-            </div>
-            <button class="button button--ghost button--block" type="submit">Rejoindre</button>
-          </form>
+        <aside class="custom-aside">
+          <section class="card custom-panel custom-panel--join" aria-labelledby="join-title">
+            <header class="custom-panel__head">
+              <span class="custom-panel__index">02</span>
+              <div>
+                <h2 id="join-title">Rejoindre une salle</h2>
+                <p class="hint">Entrez le code à six caractères transmis par le créateur.</p>
+              </div>
+            </header>
 
-          <div class="invite-steps">
-            <h3>Comment ça marche</h3>
-            <ol>
-              <li>Créez la salle et copiez le lien d'invitation.</li>
-              <li>Votre adversaire ouvre le lien ou saisit le code.</li>
-              <li>La partie démarre dès qu'il rejoint la salle.</li>
+            <form id="join-form" novalidate>
+              <div class="field">
+                <label for="room-code">Code de la salle</label>
+                <input
+                  class="custom-code-input"
+                  id="room-code"
+                  name="room-code"
+                  type="text"
+                  inputmode="text"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  maxlength="6"
+                  pattern="[A-HJ-NP-Z2-9]{6}"
+                  placeholder="ABC234"
+                  required
+                >
+              </div>
+              <button class="button button--ghost button--block" type="submit">Rejoindre la partie</button>
+            </form>
+          </section>
+
+          <section class="card custom-steps" aria-labelledby="steps-title">
+            <h2 id="steps-title">Comment ça marche</h2>
+            <ol class="custom-steps__list">
+              <li>
+                <span class="custom-steps__number">1</span>
+                <div>
+                  <strong>Créez la salle</strong>
+                  <p>Choisissez vos pièces et la cadence, puis copiez le lien d’invitation.</p>
+                </div>
+              </li>
+              <li>
+                <span class="custom-steps__number">2</span>
+                <div>
+                  <strong>Invitez votre adversaire</strong>
+                  <p>Il ouvre le lien ou saisit le code, avec ou sans compte.</p>
+                </div>
+              </li>
+              <li>
+                <span class="custom-steps__number">3</span>
+                <div>
+                  <strong>La partie démarre</strong>
+                  <p>La pendule se lance dès que les deux joueurs sont dans la salle.</p>
+                </div>
+              </li>
             </ol>
-          </div>
-        </section>
+            <p class="custom-steps__note">Aucun classement ELO n’est modifié dans ce mode.</p>
+          </section>
+        </aside>
       </div>
     </div>
   </main>

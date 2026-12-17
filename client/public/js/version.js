@@ -1,13 +1,31 @@
 import { api } from './api.js';
+import './page-transitions.js';
 
 let started = false;
 
-function renderVersion(version) {
-  if (!version) return;
+function ensureFooterLinks(footer) {
+  let links = footer.querySelector('.site-footer__links');
+  if (!links) {
+    links = document.createElement('div');
+    links.className = 'site-footer__links';
+    footer.append(links);
+  }
+  if (!links.querySelector('.site-changelog')) {
+    const changelog = document.createElement('a');
+    changelog.className = 'site-changelog';
+    changelog.href = '/changelog';
+    changelog.textContent = 'Changelog';
+    links.append(changelog);
+  }
+  return links;
+}
 
-  const label = `v${version}`;
+function renderVersion(version) {
   document.querySelectorAll('.site-footer__inner').forEach((footer) => {
-    const existing = footer.querySelector('.site-version');
+    const links = ensureFooterLinks(footer);
+    if (!version) return;
+    const label = `v${version}`;
+    const existing = links.querySelector('.site-version');
     if (existing) {
       existing.textContent = label;
       existing.href = '/changelog';
@@ -20,8 +38,10 @@ function renderVersion(version) {
     link.href = '/changelog';
     link.textContent = label;
     link.setAttribute('aria-label', 'Voir le changelog');
-    footer.append(link);
+    links.append(link);
   });
+
+  if (!version) return;
 
   let meta = document.querySelector('meta[name="app-version"]');
   if (!meta) {
@@ -35,6 +55,10 @@ function renderVersion(version) {
 async function initVersion() {
   if (started) return;
   started = true;
+
+  document.querySelectorAll('.site-footer__inner').forEach((footer) => {
+    ensureFooterLinks(footer);
+  });
 
   try {
     const data = await api(`/api/meta?t=${Date.now()}`);

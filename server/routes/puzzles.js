@@ -126,5 +126,19 @@ export function createPuzzlesRouter({ config, puzzleService, logger }) {
     res.json(puzzleService.attemptsSummary(req.params.id, req.user));
   });
 
+  router.post('/:id/attempts/reset', requireUser, mutationLimiter, (req, res) => {
+    res.json(puzzleService.resetPuzzleAttempts(req.params.id, req.user));
+  });
+
+  router.patch('/:id', requireUser, mutationLimiter, (req, res) => {
+    const puzzle = puzzleService.updatePuzzle(req.params.id, req.user, req.body);
+    res.json({ puzzle });
+  });
+
+  router.delete('/:id', requireUser, mutationLimiter, (req, res) => {
+    puzzleService.deletePuzzle(req.params.id, req.user);
+    res.status(204).end();
+  });
+
   return router;
 }

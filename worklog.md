@@ -1,7 +1,7 @@
 # Worklog - Fast Chess
 
 Dernière mise à jour : 2026-12-17
-Version courante : 1.2.6
+Version courante : 1.2.7
 
 Ce fichier sert de point de reprise en cas de compaction de contexte. Le mettre à jour après chaque tâche importante.
 
@@ -25,7 +25,7 @@ npm run audit      # audit emoji / console / assets / CSS
 
 - `server/app.js` : Express, routes API et pages.
 - `server/game/game-service.js` : sessions, coups, pendules, ELO groupe/global, bots.
-- `server/db/migrations` : migrations SQL, `user_version = 10`.
+- `server/db/migrations` : migrations SQL, `user_version = 11`.
 - `server/routes/groups.js` : API groupes, membres, parties, accès, icônes.
 - `server/group-service.js` : règles métier des groupes.
 - `server/puzzle-service.js` : problèmes intégrés et créés, essais et suivi.
@@ -40,6 +40,15 @@ npm run audit      # audit emoji / console / assets / CSS
 - `client/public/js/board.js` : plateau, orientations `w`, `b`, `left`, coordonnées externes, deux curseurs.
 
 ## Fonctionnalités récentes
+
+### Transitions et catalogue 1.2.7
+- Transitions d’entrée/sortie entre pages et apparition progressive des boutons (`page-transitions.js`, `layout.css`).
+- Navigation canonique sur toutes les pages ; Changelog déplacé dans le pied de page.
+- Import Lichess automatique en arrière-plan au démarrage (`LICHESS_AUTO_IMPORT`, `LICHESS_PUZZLE_PER_LEVEL`) avec revalidation des imports existants.
+- Problèmes : Lichess filtré aux mats uniquement, ligne complète exigée pour les mats en deux coups, compteurs de coups joueur, numérotation selon le trait/FEN, message d’échec effacé au retry.
+- Modération des problèmes de groupe : modification, suppression, suivi et réinitialisation des essais.
+- Refonte de la page Personnalisée et de la salle d’attente ; horloges des deux joueurs dans le panneau de droite.
+- Icônes de groupe limitées aux six pièces ; migration `011_group_icons.sql` et case à cocher compacte.
 
 ### Corrections 1.2.6
 - Accès aux problèmes de groupe filtré par appartenance ; comptes `is_group_only` limités à leurs problèmes de groupe et aux problèmes publics seulement si `allowPublicPuzzles` est activé.

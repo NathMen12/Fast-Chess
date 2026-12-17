@@ -18,6 +18,9 @@ const titleElement = document.getElementById('game-title');
 const subtitleElement = document.getElementById('game-subtitle');
 const statusElement = document.getElementById('game-status');
 const clockElement = document.getElementById('clock-value');
+const clockTimesElement = document.getElementById('clock-times');
+const clockWhiteElement = document.getElementById('clock-white');
+const clockBlackElement = document.getElementById('clock-black');
 const clockLabel = document.getElementById('clock-label');
 const resignButton = document.getElementById('resign-button');
 const moveListElement = document.getElementById('move-list');
@@ -222,16 +225,33 @@ function updateClockDisplay() {
   if (!clocks) {
     clockLabel.textContent = 'Pendule';
     clockElement.textContent = 'Sans pendule';
+    clockElement.hidden = false;
     clockElement.classList.remove('is-low');
+    if (clockTimesElement) clockTimesElement.hidden = true;
     for (const node of document.querySelectorAll('.player-clock')) node.hidden = true;
     return;
   }
 
   const currentMs = clocks[clockMsKey(game.turn)];
+  const activeClock = game.playing && game.status === 'active';
   clockLabel.textContent =
     game.status === 'active' ? `Pendule · ${game.turn === 'w' ? 'Blancs' : 'Noirs'}` : 'Pendule';
-  clockElement.textContent = formatClock(currentMs);
-  clockElement.classList.toggle('is-low', currentMs <= 20000);
+  clockElement.hidden = true;
+  if (clockTimesElement) clockTimesElement.hidden = false;
+
+  const sideEntries = [
+    ['w', clockWhiteElement],
+    ['b', clockBlackElement]
+  ];
+  for (const [color, node] of sideEntries) {
+    if (!node) continue;
+    const value = clocks[clockMsKey(color)];
+    node.textContent = formatClock(value);
+    node.classList.toggle('is-low', value <= 20000);
+    const side = node.closest('.clock-side');
+    side?.classList.toggle('is-active', Boolean(activeClock && game.turn === color));
+    side?.classList.toggle('is-low', value <= 20000);
+  }
 
   for (const node of document.querySelectorAll('.player-clock')) {
     const color = node.dataset.clockColor;

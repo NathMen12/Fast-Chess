@@ -3,6 +3,85 @@ main {
   padding-block: var(--space-7) var(--space-8);
 }
 
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes page-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+main {
+  animation: page-enter 340ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+main > .container > * {
+  animation: page-reveal 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+main > .container > *:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+main > .container > *:nth-child(3) {
+  animation-delay: 80ms;
+}
+
+main > .container > *:nth-child(4) {
+  animation-delay: 120ms;
+}
+
+main > .container > *:nth-child(5) {
+  animation-delay: 160ms;
+}
+
+main > .container > *:nth-child(n + 6) {
+  animation-delay: 200ms;
+}
+
+main .button,
+main .card,
+main .level-card,
+main .daily-row,
+main .group-panel,
+main .group-game,
+main .leaderboard-row,
+main .friend-row,
+main .queue-card,
+main .problem-layout,
+main .mode-card {
+  animation: page-reveal 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+body.is-page-leaving main {
+  animation: none;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+body.is-page-leaving .site-header,
+body.is-page-leaving .site-footer {
+  opacity: 0.86;
+  transition: opacity 140ms ease;
+}
+
 .no-page-animation main {
   animation: none;
 }
@@ -174,8 +253,16 @@ main {
   color: var(--brass-soft);
 }
 
-.site-version {
+.site-footer__links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
   margin-left: auto;
+}
+
+.site-changelog,
+.site-version {
   color: rgba(247, 240, 226, 0.56);
   font-family: var(--font-mono);
   font-size: 0.72rem;
@@ -185,6 +272,11 @@ main {
   white-space: nowrap;
 }
 
+.site-version {
+  margin-left: 0;
+}
+
+.site-changelog:hover,
 .site-version:hover {
   color: var(--brass-soft);
   text-decoration: none;
@@ -381,7 +473,7 @@ main {
     flex-direction: column;
   }
 
-  .site-version {
+  .site-footer__links {
     margin-left: 0;
   }
 }
@@ -389,5 +481,30 @@ main {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  main,
+  main > .container > *,
+  main .button,
+  main .card,
+  main .level-card,
+  main .daily-row,
+  main .group-panel,
+  main .group-game,
+  main .leaderboard-row,
+  main .friend-row,
+  main .queue-card,
+  main .problem-layout,
+  main .mode-card {
+    animation: none;
+  }
+
+  body.is-page-leaving main,
+  body.is-page-leaving .site-header,
+  body.is-page-leaving .site-footer {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 }

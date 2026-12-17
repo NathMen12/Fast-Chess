@@ -9,7 +9,10 @@ import { loadConfig } from '../server/config.js';
 import { openDatabase } from '../server/db/index.js';
 import { createPuzzlesRepository } from '../server/db/puzzles.js';
 import { logger } from '../server/utils/logger.js';
-import { analyzePuzzleCandidate } from '../server/puzzle-generator.js';
+import {
+  revalidateImportedPuzzles,
+  validateImportedMatPuzzle
+} from '../server/lichess-import.js';
 
 dotenv.config({ quiet: true });
 
@@ -205,63 +208,15 @@ function splitLichessPuzzle(row) {
   };
 }
 
-function validateImportedPuzzle(fen, solution, expectedLevel, lichessMateIn = null) {
-  const chess = new Chess(fen);
-  for (const uci of solution) {
-    let played;
-    try {
-      played = chess.move({
-        from: uci.slice(0, 2),
-        to: uci.slice(2, 4),
-        ...(uci[4] ? { promotion: uci[4] } : {})
-      });
-    } catch {
-      return null;
-    }
-    if (!played) return null;
-  }
-
-  const analysis = analyzePuzzleCandidate(fen);
-  const startsWithMate = (() => {
-    const sim = new Chess(fen);
-    try {
-      sim.move({
-        from: solution[0].slice(0, 2),
-        to: solution[0].slice(2, 4),
-        ...(solution[0][4] ? { promotion: solution[0][4] } : {})
-      });
-      return sim.isCheckmate();
-    } catch {
-      return false;
-    }
-  })();
-
-  // Lichess solutions are Stockfish-verified. We still reject clear contradictions:
-  // - a shorter forced mate exists than the stored line implies;
-  // - our shallow mate detector finds a unique mate-in-1 but Lichess wants more moves.
-  if (analysis?.kind === 'mate_in_1' && solution.length !== 1) return null;
-  if (startsWithMate && solution.length !== 1) return null;
-
-  let level = expectedLevel;
-  let mateIn = analysis?.mateIn ?? (startsWithMate ? 1 : lichessMateIn ?? null);
-  let kind =
-    analysis?.kind ??
-    (startsWithMate ? 'mate_in_1' : lichessMateIn ? `mate_in_${lichessMateIn}` : 'lichess');
-  let theme = analysis?.theme ?? null;
-
-  if (!analysis && startsWithMate) {
-    kind = 'mate_in_1';
-    mateIn = 1;
-    level = 'very_easy';
-    theme = 'Mat en un coup';
-  }
-
-  return {
-    level: LEVELS.includes(level) ? level : expectedLevel,
-    kind,
-    mateIn,
-    theme
-  };
+function validateImportedPuzzle(fen, solution, expectedLevel, lichessMateIn = null, theme = null) {
+  return validateImportedMatPuzzle({
+    fen,
+    solution,
+    expectedLevel,
+    lichessMateIn,
+    theme,
+    levels: LEVELS
+  });
 }
 
 async function downloadToFile(url, destination) {
@@ -339,6 +294,10 @@ async function main() {
     return;
   }
 
+  if (!args.backfill) {
+    revalidateImportedPuzzles({ puzzles, logger, dryRun: args.dryRun });
+  }
+
   const needed = new Map();
   const counts = puzzles.countBuiltinsByLevel();
   for (const level of args.levels) {
@@ -391,7 +350,8 @@ async function main() {
       candidate.fen,
       candidate.solution,
       candidate.level,
-      candidate.lichessMateIn
+      candidate.lichessMateIn,
+      candidate.theme
     );
     if (!validated) {
       rejected += 1;

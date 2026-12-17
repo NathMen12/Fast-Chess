@@ -81,33 +81,33 @@ const BUILTIN_PUZZLES = Object.freeze([
   }),
   Object.freeze({
     id: 'builtin-hard-1',
-    title: 'Sacrifier la dame',
+    title: 'Sacrifice de tour au premier rang',
     level: 'hard',
-    theme: 'Sacrifice',
+    theme: 'Mat en deux coups',
     kind: 'mate_in_2',
     mateIn: 2,
-    fen: '4r1k1/5ppp/8/8/8/8/5PPP/3QR1K1 w - - 0 1',
-    solution: ['d1d8', 'e8d8', 'e1e8']
+    fen: '4r3/1k6/pp3P2/1b5p/3R1p2/P1R2P2/1P4PP/6K1 b - - 0 35',
+    solution: ['e8e1', 'g1f2', 'e1f1']
   }),
   Object.freeze({
     id: 'builtin-hard-2',
-    title: 'Deux tours au fond',
+    title: 'Mat du couloir en deux coups',
     level: 'hard',
-    theme: 'Échange',
+    theme: 'Mat du couloir',
     kind: 'mate_in_2',
     mateIn: 2,
-    fen: '5rk1/5ppp/8/8/8/8/8/3RR1K1 w - - 0 1',
-    solution: ['d1d8', 'f8d8', 'e1e8']
+    fen: '6k1/5ppp/r1p5/p1n1rP2/8/2P2N1P/2P3P1/3R2K1 w - - 0 22',
+    solution: ['d1d8', 'e5e8', 'd8e8']
   }),
   Object.freeze({
     id: 'builtin-expert-1',
-    title: 'Échange gagnant au fond',
+    title: 'Mat forcé en deux coups',
     level: 'expert',
-    theme: 'Sacrifice',
+    theme: 'Mat en deux coups',
     kind: 'mate_in_2',
     mateIn: 2,
-    fen: '4r1k1/5ppp/8/8/8/8/5PPP/3QR1K1 w - - 0 1',
-    solution: ['d1d8', 'e8d8', 'e1e8']
+    fen: '3rk2r/2qn2p1/p1Q1p3/3n3p/8/8/PP4PP/5R1K w k - 0 24',
+    solution: ['c6e6', 'd5e7', 'e6f7']
   }),
   Object.freeze({
     id: 'builtin-expert-2',
@@ -458,15 +458,36 @@ export class PuzzleService {
           createdAt: now,
           updatedAt: now
         });
-      } else if (
-        (existing.kind ?? null) !== (puzzle.kind ?? null) ||
-        (existing.mate_in ?? null) !== (puzzle.mateIn ?? null)
-      ) {
-        this.puzzles.updateMetadata?.(puzzle.id, {
-          kind: puzzle.kind ?? null,
-          mateIn: puzzle.mateIn ?? null,
-          updatedAt: now
-        });
+      } else {
+        const solutionJson = JSON.stringify(puzzle.solution);
+        const contentChanged =
+          existing.title !== puzzle.title ||
+          existing.fen !== puzzle.fen ||
+          existing.solution_json !== solutionJson ||
+          existing.level !== puzzle.level ||
+          existing.theme !== puzzle.theme;
+        if (contentChanged) {
+          this.puzzles.updatePuzzleContent?.(puzzle.id, {
+            title: puzzle.title,
+            fen: puzzle.fen,
+            solution: puzzle.solution,
+            level: puzzle.level,
+            theme: puzzle.theme,
+            kind: puzzle.kind ?? null,
+            mateIn: puzzle.mateIn ?? null,
+            updatedAt: now
+          });
+          this.puzzles.deleteAttemptsForPuzzle?.(puzzle.id);
+        } else if (
+          (existing.kind ?? null) !== (puzzle.kind ?? null) ||
+          (existing.mate_in ?? null) !== (puzzle.mateIn ?? null)
+        ) {
+          this.puzzles.updateMetadata?.(puzzle.id, {
+            kind: puzzle.kind ?? null,
+            mateIn: puzzle.mateIn ?? null,
+            updatedAt: now
+          });
+        }
       }
     }
   }
@@ -948,7 +969,7 @@ export class PuzzleService {
     })();
     const now = new Date().toISOString();
 
-    const isImmediateWin = isMateInOne(currentFen, played) || (playerPlyIndex === 0 && isMateInTwoKey(currentFen, played) && puzzle.solution.length >= 3);
+    const isImmediateWin = isMateInOne(currentFen, played);
     const isForcedReplyWin = played === expectedPlayer;
 
     if (!isImmediateWin && !isForcedReplyWin) {
@@ -970,22 +991,6 @@ export class PuzzleService {
     attempt.moves = [...attempt.moves, { owner: 'player', uci: played }];
 
     if (isImmediateWin && cloneAfterUci(currentFen, played)?.isCheckmate()) {
-      attempt.status = 'solved';
-      attempt.attempts = (attempt.attempts ?? 0) + 1;
-      attempt.updatedAt = now;
-      attempt.completedAt = now;
-      if (counted && attempt.id) this.puzzles.updateAttempt(attempt.id, attempt);
-      return {
-        puzzle: this.puzzlePublic(puzzle, identity, { includeSolution: true }),
-        attempt,
-        status: 'solved',
-        counted,
-        fen: cloneAfterUci(currentFen, played)?.fen() ?? this.applyUciSequence(puzzle.fen, attempt.moves.map((move) => move.uci)),
-        message: 'Problème réussi.'
-      };
-    }
-
-    if (isImmediateWin && isMateInTwoKey(currentFen, played)) {
       attempt.status = 'solved';
       attempt.attempts = (attempt.attempts ?? 0) + 1;
       attempt.updatedAt = now;
@@ -1200,11 +1205,76 @@ export class PuzzleService {
     };
   }
 
+  canManagePuzzle(puzzle, user) {
+    if (!puzzle || !user || puzzle.source !== 'user') return false;
+    if (puzzle.creatorUserId === user.id) return true;
+    if (!puzzle.groupId) return false;
+    const member = this.groups.findMember(puzzle.groupId, user.id);
+    return member?.role === 'owner' || member?.role === 'admin';
+  }
+
+  assertPuzzleManager(puzzle, user) {
+    if (!puzzle) throw new NotFoundError('Problème introuvable.');
+    if (puzzle.source !== 'user') {
+      throw new ForbiddenError('Les problèmes intégrés ne peuvent pas être modifiés.');
+    }
+    if (!this.canManagePuzzle(puzzle, user)) {
+      throw new ForbiddenError('Vous ne pouvez pas modérer ce problème.');
+    }
+  }
+
+  updatePuzzle(puzzleId, user, bodyInput) {
+    const puzzle = mapPuzzle(this.puzzles.findById(puzzleId));
+    this.assertPuzzleManager(puzzle, user);
+    const body = readObjectBody(bodyInput);
+
+    const title = body.title === undefined ? puzzle.title : validateTitle(body.title);
+    const fen = body.fen === undefined ? puzzle.fen : validateFen(body.fen);
+    const level = body.level === undefined ? puzzle.level : validateLevel(body.level);
+    const theme = body.theme === undefined ? puzzle.theme : validateTheme(body.theme);
+    const solutionInput = body.solution === undefined ? puzzle.solution : body.solution;
+    const solution = validateStoredSolution(fen, solutionInput);
+    const depth = validateMateDepth(fen, solution);
+    const now = new Date().toISOString();
+
+    this.puzzles.updatePuzzleContent(puzzle.id, {
+      title,
+      fen,
+      solution,
+      level,
+      theme,
+      kind: depth?.kind ?? null,
+      mateIn: depth?.mateIn ?? null,
+      updatedAt: now
+    });
+
+    const updated = mapPuzzle(this.puzzles.findById(puzzle.id));
+    this.logger?.info(`Problème modifié: ${updated.title} (${updated.id}) par @${user.handle}`);
+    return this.puzzlePublic(updated, { userId: user.id }, { includeSolution: true });
+  }
+
+  deletePuzzle(puzzleId, user) {
+    const puzzle = mapPuzzle(this.puzzles.findById(puzzleId));
+    this.assertPuzzleManager(puzzle, user);
+    this.puzzles.deleteById(puzzle.id);
+    this.logger?.alert(`Problème supprimé: ${puzzle.title} (${puzzle.id}) par @${user.handle}`);
+    return true;
+  }
+
+  resetPuzzleAttempts(puzzleId, user) {
+    const puzzle = mapPuzzle(this.puzzles.findById(puzzleId));
+    this.assertPuzzleManager(puzzle, user);
+    const reset = this.puzzles.deleteAttemptsForPuzzle(puzzle.id);
+    this.logger?.alert(`Essais réinitialisés: ${puzzle.title} (${puzzle.id}) par @${user.handle}`);
+    return { reset };
+  }
+
   listGroupPuzzles(groupId, user, { includePublic = false } = {}) {
     const group = this.groups.findById(groupId);
     if (!group) throw new NotFoundError('Groupe introuvable.');
     const member = this.groups.findMember(groupId, user.id);
     if (!member) throw new ForbiddenError('Vous n’êtes pas membre de ce groupe.');
+    const groupManager = member.role === 'owner' || member.role === 'admin';
 
     let rows = this.puzzles.list({ groupId }).map(mapPuzzle);
     if (includePublic && group.allowPublicPuzzles) {
@@ -1216,13 +1286,21 @@ export class PuzzleService {
     }
     return rows.map((puzzle) => {
       const attempt = mapAttempt(this.puzzles.findBestAttemptForUser(puzzle.id, user.id));
+      const canManage = puzzle.source === 'user' && (puzzle.creatorUserId === user.id || groupManager);
       return {
-        ...this.puzzlePublic(puzzle, {
-          userId: user.id,
-          isGroupOnly: Boolean(user.isGroupOnly)
-        }),
+        ...this.puzzlePublic(
+          puzzle,
+          {
+            userId: user.id,
+            isGroupOnly: Boolean(user.isGroupOnly)
+          },
+          { includeSolution: canManage }
+        ),
         myStatus: attempt?.status ?? 'not_started',
-        myAttempts: attempt?.attempts ?? 0
+        myAttempts: attempt?.attempts ?? 0,
+        canManage,
+        canEdit: canManage,
+        canDelete: canManage
       };
     });
   }

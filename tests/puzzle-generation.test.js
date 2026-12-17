@@ -82,6 +82,8 @@ test('le service ne genere pas en test par defaut et expose les metriques', asyn
   assert.equal(health.status, 200);
   assert.equal(health.data.puzzleGeneration.enabled, false);
   assert.equal(health.data.puzzleGeneration.running, false);
+  assert.equal(health.data.catalogImport.enabled, false);
+  assert.equal(health.data.catalogImport.running, false);
   assert.equal(typeof health.data.onlineUsers, 'number');
   assert.equal(typeof health.data.onlineSockets, 'number');
   assert.ok(health.data.bots);

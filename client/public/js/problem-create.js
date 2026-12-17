@@ -319,7 +319,8 @@ function renderSolution() {
     ? `Coup ${moveNumber} : votre coup`
     : `Coup ${moveNumber} : réponse de l’adversaire`;
   solutionTurn.textContent = solutionChess.turn() === 'b' ? 'Trait aux Noirs' : 'Trait aux Blancs';
-  solutionCount.textContent = `${solutionMoves.length} coup${solutionMoves.length > 1 ? 's' : ''}`;
+  const playerMoves = Math.ceil(solutionMoves.length / 2);
+  solutionCount.textContent = `${playerMoves} coup${playerMoves > 1 ? 's' : ''}`;
 
   solutionList.replaceChildren();
   if (solutionMoves.length === 0) {
@@ -370,8 +371,9 @@ function renderPublishSummary() {
   publishSummary.append(element('h3', '', 'Récapitulatif'));
   const fen = syncFen();
   const turnLabel = fenTurn(fen) === 'b' ? 'Aux Noirs' : 'Aux Blancs';
+  const playerMoves = Math.ceil(solutionMoves.length / 2);
   publishSummary.append(
-    element('p', 'hint', `Trait : ${turnLabel} · ${solutionMoves.length} coup${solutionMoves.length > 1 ? 's' : ''} dans la solution.`)
+    element('p', 'hint', `Trait : ${turnLabel} · ${playerMoves} coup${playerMoves > 1 ? 's' : ''} dans la solution.`)
   );
   const list = element('ol', 'problem-solution-list');
   solutionMoves.forEach((move, index) => {
