@@ -1,4 +1,5 @@
 import {
+  FILES,
   coordsToSquare,
   isLightSquare,
   normalizeBoardPoint,
@@ -102,17 +103,33 @@ export class Board {
     this.boardElement.setAttribute('role', 'grid');
     this.boardElement.setAttribute('aria-label', 'Échiquier');
     this.boardElement.tabIndex = 0;
+    this.boardElement.classList.toggle(
+      'is-touch',
+      navigator.maxTouchPoints > 0 ||
+        window.matchMedia('(pointer: coarse)').matches
+    );
 
     this.squaresElement = createElement('div', 'board__squares');
     this.piecesElement = createElement('div', 'board__pieces');
     this.piecesElement.setAttribute('aria-hidden', 'true');
 
-    this.cursorElement = createElement('div', 'board__cursor');
-    this.cursorElement.setAttribute('aria-hidden', 'true');
-    this.cursorDot = createElement('span', 'board__cursor-dot');
-    this.cursorLabel = createElement('span', 'board__cursor-label');
-    this.cursorElement.append(this.cursorDot, this.cursorLabel);
-    this.cursorElement.hidden = true;
+    this.coordsElement = createElement('div', 'board__coords');
+    this.coordsElement.setAttribute('aria-hidden', 'true');
+    this.ranksElement = createElement('div', 'board__ranks');
+    this.filesElement = createElement('div', 'board__files');
+    this.coordsElement.append(this.ranksElement, this.filesElement);
+
+    this.cursorElements = new Map();
+    for (const color of ['w', 'b']) {
+      const cursor = createElement('div', 'board__cursor');
+      cursor.setAttribute('aria-hidden', 'true');
+      cursor.dataset.color = color;
+      const dot = createElement('span', 'board__cursor-dot');
+      const label = createElement('span', 'board__cursor-label');
+      cursor.append(dot, label);
+      cursor.hidden = true;
+      this.cursorElements.set(color, { element: cursor, label });
+    }
 
     this.promotionElement = createElement('div', 'board__promotion');
     this.promotionElement.hidden = true;
@@ -145,10 +162,10 @@ export class Board {
     this.boardElement.append(
       this.squaresElement,
       this.piecesElement,
-      this.cursorElement,
+      ...[...this.cursorElements.values()].map((cursor) => cursor.element),
       this.promotionElement
     );
-    this.root.replaceChildren(this.boardElement);
+    this.root.replaceChildren(this.boardElement, this.coordsElement);
   }
 
   bindEvents() {
@@ -175,16 +192,58 @@ export class Board {
         element.setAttribute('role', 'gridcell');
         element.setAttribute('aria-label', square);
 
-        if (x === 0) {
-          element.append(createElement('span', 'board__coord board__coord--rank', square[1]));
-        }
-        if (y === 7) {
-          element.append(createElement('span', 'board__coord board__coord--file', square[0]));
-        }
-
         this.squaresElement.append(element);
         this.squareElements.set(square, element);
       }
+    }
+
+    this.renderCoordinates();
+  }
+
+  renderCoordinates() {
+    this.ranksElement.replaceChildren();
+    this.filesElement.replaceChildren();
+
+    for (let index = 0; index < 8; index += 1) {
+      let rankLabel = null;
+      let rankNode = null;
+      let fileLabel = null;
+      let fileNode = null;
+
+      if (this.orientation === 'w') {
+        rankLabel = String(8 - index);
+        rankNode = createElement('span', 'board__coord board__coord--outside', rankLabel);
+        rankNode.style.left = '0';
+        rankNode.style.top = `${(index + 0.5) * 12.5}%`;
+
+        fileLabel = FILES[index];
+        fileNode = createElement('span', 'board__coord board__coord--outside', fileLabel);
+        fileNode.style.left = `${(index + 0.5) * 12.5}%`;
+        fileNode.style.top = '100%';
+      } else if (this.orientation === 'b') {
+        rankLabel = String(index + 1);
+        rankNode = createElement('span', 'board__coord board__coord--outside', rankLabel);
+        rankNode.style.left = '0';
+        rankNode.style.top = `${(index + 0.5) * 12.5}%`;
+
+        fileLabel = FILES[7 - index];
+        fileNode = createElement('span', 'board__coord board__coord--outside', fileLabel);
+        fileNode.style.left = `${(index + 0.5) * 12.5}%`;
+        fileNode.style.top = '100%';
+      } else {
+        rankLabel = String(index + 1);
+        rankNode = createElement('span', 'board__coord board__coord--outside', rankLabel);
+        rankNode.style.left = `${(index + 0.5) * 12.5}%`;
+        rankNode.style.top = '0';
+
+        fileLabel = FILES[index];
+        fileNode = createElement('span', 'board__coord board__coord--outside', fileLabel);
+        fileNode.style.left = '0';
+        fileNode.style.top = `${(index + 0.5) * 12.5}%`;
+      }
+
+      this.ranksElement.append(rankNode);
+      this.filesElement.append(fileNode);
     }
   }
 
@@ -361,7 +420,9 @@ export class Board {
     this.clearSelection();
 
     if (options.orientation && options.orientation !== this.orientation) {
-      this.orientation = options.orientation === 'b' ? 'b' : 'w';
+this.orientation = ['w', 'b', 'left'].includes(options.orientation)
+      ? options.orientation
+      : 'w';
       this.renderSquares();
     }
 
@@ -530,7 +591,7 @@ export class Board {
   }
 
   setOrientation(orientation) {
-    const next = orientation === 'b' ? 'b' : 'w';
+    const next = ['w', 'b', 'left'].includes(orientation) ? orientation : 'w';
     if (next === this.orientation) return;
     this.finalizeAnimation();
     this.clearSelection();
@@ -538,7 +599,7 @@ export class Board {
     this.renderSquares();
     this.renderPieces();
     this.renderHighlights();
-    this.cursorElement.hidden = true;
+    this.hideAllCursors();
   }
 
   handleKeyDown(event) {
@@ -753,19 +814,28 @@ export class Board {
   }
 
   setOpponentCursor({ x, y, visible = true, label = '', color = 'w' } = {}) {
+    const cursor = this.cursorElements.get(color);
+    if (!cursor) return;
+
     if (!Number.isFinite(x) || !Number.isFinite(y) || !visible) {
-      this.cursorElement.hidden = true;
+      cursor.element.hidden = true;
       return;
     }
 
-    this.cursorElement.hidden = false;
-    this.cursorElement.dataset.color = color;
-    this.cursorElement.style.left = `${Math.min(Math.max(x, 0), 1) * 100}%`;
-    this.cursorElement.style.top = `${Math.min(Math.max(y, 0), 1) * 100}%`;
-    if (label && this.cursorLabel.textContent !== label) {
-      this.cursorLabel.textContent = label;
+    cursor.element.hidden = false;
+    cursor.element.style.left = `${Math.min(Math.max(x, 0), 1) * 100}%`;
+    cursor.element.style.top = `${Math.min(Math.max(y, 0), 1) * 100}%`;
+    if (label && cursor.label.textContent !== label) {
+      cursor.label.textContent = label;
     }
     this.cursorPosition = { x, y };
+  }
+
+  hideAllCursors() {
+    for (const cursor of this.cursorElements.values()) {
+      cursor.element.hidden = true;
+    }
+    this.cursorPosition = null;
   }
 
   destroy() {
@@ -778,6 +848,7 @@ export class Board {
     this.boardElement.removeEventListener('pointercancel', this.bound.pointerCancel);
     this.boardElement.removeEventListener('keydown', this.bound.keyDown);
     this.boardElement.remove();
+    this.coordsElement.remove();
   }
 }
 

@@ -20,7 +20,7 @@ function assertSquare(square) {
 }
 
 function assertOrientation(orientation) {
-  if (orientation !== 'w' && orientation !== 'b') {
+  if (orientation !== 'w' && orientation !== 'b' && orientation !== 'left') {
     throw new Error(`Orientation invalide: ${orientation}`);
   }
 }
@@ -41,8 +41,10 @@ export function squareToCoords(square, orientation = 'w') {
   if (orientation === 'w') {
     return { x: fileIndex, y: 8 - rankNumber };
   }
-
-  return { x: 7 - fileIndex, y: rankNumber - 1 };
+  if (orientation === 'b') {
+    return { x: 7 - fileIndex, y: rankNumber - 1 };
+  }
+  return { x: rankNumber - 1, y: fileIndex };
 }
 
 export function coordsToSquare(x, y, orientation = 'w') {
@@ -53,8 +55,10 @@ export function coordsToSquare(x, y, orientation = 'w') {
   if (orientation === 'w') {
     return `${FILES[x]}${8 - y}`;
   }
-
-  return `${FILES[7 - x]}${y + 1}`;
+  if (orientation === 'b') {
+    return `${FILES[7 - x]}${y + 1}`;
+  }
+  return `${FILES[y]}${x + 1}`;
 }
 
 export function isLightSquare(square) {
@@ -63,6 +67,8 @@ export function isLightSquare(square) {
   const rankNumber = Number(square[1]);
   return (fileIndex + rankNumber) % 2 === 0;
 }
+
+const PIECE_ASSET_VERSION = '2';
 
 export function pieceAsset(color, type) {
   if (color !== 'w' && color !== 'b') {
@@ -73,7 +79,7 @@ export function pieceAsset(color, type) {
   }
 
   const names = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
-  return `/assets/${color}_${names[type]}.png`;
+  return `/assets/${color}_${names[type]}.png?v=${PIECE_ASSET_VERSION}`;
 }
 
 export function pieceLabel(color, type) {

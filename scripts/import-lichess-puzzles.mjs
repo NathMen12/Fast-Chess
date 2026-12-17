@@ -1,0 +1,443 @@
+import { createReadStream } from 'node:fs';
+import { mkdir, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { createInterface } from 'node:readline';
+import { createZstdDecompress } from 'node:zlib';
+import { Chess } from 'chess.js';
+import dotenv from 'dotenv';
+import { loadConfig } from '../server/config.js';
+import { openDatabase } from '../server/db/index.js';
+import { createPuzzlesRepository } from '../server/db/puzzles.js';
+import { logger } from '../server/utils/logger.js';
+import { analyzePuzzleCandidate } from '../server/puzzle-generator.js';
+
+dotenv.config({ quiet: true });
+
+const DEFAULT_URL = 'https://database.lichess.org/lichess_db_puzzle.csv.zst';
+const LEVELS = ['very_easy', 'easy', 'medium', 'hard', 'expert'];
+const LEVEL_RANGES = {
+  very_easy: [0, 1000],
+  easy: [1001, 1400],
+  medium: [1401, 1800],
+  hard: [1801, 2200],
+  expert: [2201, Number.POSITIVE_INFINITY]
+};
+
+const THEME_LABELS = {
+  mate: 'Mat',
+  mateIn1: 'Mat en un coup',
+  mateIn2: 'Mat en deux coups',
+  mateIn3: 'Mat en trois coups',
+  mateIn4: 'Mat en quatre coups',
+  mateIn5: 'Mat long',
+  fork: 'Fourchette',
+  pin: 'Clouage',
+  skewer: 'Brochette',
+  discoveredAttack: 'Attaque découverte',
+  discoveredCheck: 'Découverte',
+  attraction: 'Attraction',
+  clearance: 'Dégagement',
+  deflection: 'Déviation',
+  interference: 'Interférence',
+  sacrifice: 'Sacrifice',
+  promotion: 'Promotion',
+  underPromotion: 'Sous-promotion',
+  endgame: 'Finale',
+  middlegame: 'Milieu de partie',
+  opening: 'Ouverture',
+  hangingPiece: 'Pièce pendante',
+  capturingDefender: 'Capture du défenseur',
+  doubleCheck: 'Double échec',
+  exposedKing: 'Roi exposé',
+  kingsideAttack: 'Attaque côté roi',
+  queensideAttack: 'Attaque côté dame',
+  advancedPawn: 'Pion avancé',
+  advantage: 'Avantage',
+  crushing: 'Avantage décisif',
+  equality: 'Égalité',
+  defensiveMove: 'Coup défensif',
+  quietMove: 'Coup tranquille',
+  intermezzo: 'Zwischenzug',
+  backRankMate: 'Mat du couloir',
+  smotheredMate: 'Mat étouffé',
+  anastasiaMate: 'Mat Anastasia',
+  arabianMate: 'Mat arabe',
+  bodenMate: 'Mat de Boden',
+  epauletteMate: 'Mat épaulette',
+  dovetailMate: 'Mat queue d’aronde',
+  hookMate: 'Mat crochet',
+  killBoxMate: 'Mat kill box',
+  morphysMate: 'Mat Morphy',
+  operaMate: 'Mat Opéra',
+  triangleMate: 'Mat triangle',
+  vukovicMate: 'Mat Vukovic',
+  doubleBishopMate: 'Double fou',
+  balestraMate: 'Mat Balestra',
+  blindSwineMate: 'Mat Blind Swine',
+  swallowstailMate: 'Mat swallowtail',
+  pillsburysMate: 'Mat Pillsbury'
+};
+
+function parseArgs(argv) {
+  const args = {
+    url: process.env.LICHESS_PUZZLE_URL || DEFAULT_URL,
+    file: process.env.LICHESS_PUZZLE_FILE || '',
+    perLevel: 1000,
+    levels: LEVELS,
+    dryRun: false,
+    overwrite: false,
+    backfill: false
+  };
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--dry-run') args.dryRun = true;
+    else if (arg === '--overwrite') args.overwrite = true;
+    else if (arg === '--backfill') args.backfill = true;
+    else if (arg === '--url') args.url = argv[++index] ?? args.url;
+    else if (arg === '--file') args.file = argv[++index] ?? args.file;
+    else if (arg === '--per-level') args.perLevel = Number(argv[++index] ?? args.perLevel);
+    else if (arg === '--levels') {
+      const raw = argv[++index] ?? '';
+      args.levels = raw.split(',').map((level) => level.trim()).filter(Boolean);
+    }
+  }
+
+  if (!Number.isInteger(args.perLevel) || args.perLevel < 0) args.perLevel = 1000;
+  if (args.levels.length === 0) args.levels = LEVELS;
+  return args;
+}
+
+function parseCsvLine(line) {
+  const fields = [];
+  let current = '';
+  let quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    if (quoted) {
+      if (char === '"') {
+        if (line[index + 1] === '"') {
+          current += '"';
+          index += 1;
+        } else {
+          quoted = false;
+        }
+      } else {
+        current += char;
+      }
+    } else if (char === '"') {
+      quoted = true;
+    } else if (char === ',') {
+      fields.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  fields.push(current);
+  return fields;
+}
+
+function levelForRating(rating) {
+  const value = Number(rating);
+  if (!Number.isFinite(value)) return null;
+  if (value <= LEVEL_RANGES.very_easy[1]) return 'very_easy';
+  if (value <= LEVEL_RANGES.easy[1]) return 'easy';
+  if (value <= LEVEL_RANGES.medium[1]) return 'medium';
+  if (value <= LEVEL_RANGES.hard[1]) return 'hard';
+  return 'expert';
+}
+
+function themeForPuzzle(themes) {
+  const list = String(themes ?? '').trim().split(/\s+/).filter(Boolean);
+  for (const theme of list) {
+    if (THEME_LABELS[theme]) return THEME_LABELS[theme];
+  }
+  return list[0] ?? 'Tactique';
+}
+
+function mateInForThemes(themes) {
+  const list = String(themes ?? '').trim().split(/\s+/).filter(Boolean);
+  for (const theme of list) {
+    const match = /^mateIn(\d)$/.exec(theme);
+    if (match) {
+      const value = Number(match[1]);
+      if (Number.isInteger(value) && value > 0) return value;
+    }
+  }
+  return null;
+}
+
+function splitLichessPuzzle(row) {
+  const [externalId, fen, movesRaw, ratingRaw, , , , themes] = row;
+  const moves = String(movesRaw ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!externalId || !fen || moves.length < 2) return null;
+
+  const firstMove = moves[0];
+  const chess = new Chess(fen);
+  let played;
+  try {
+    played = chess.move({
+      from: firstMove.slice(0, 2),
+      to: firstMove.slice(2, 4),
+      ...(firstMove[4] ? { promotion: firstMove[4] } : {})
+    });
+  } catch {
+    return null;
+  }
+  if (!played) return null;
+
+  const solution = moves.slice(1);
+  if (solution.length === 0) return null;
+
+  const currentFen = chess.fen();
+  const level = levelForRating(ratingRaw);
+  if (!level) return null;
+
+  return {
+    externalId: `lichess:${externalId}`,
+    fen: currentFen,
+    solution,
+    rating: Number(ratingRaw) || null,
+    level,
+    theme: themeForPuzzle(themes),
+    lichessMateIn: mateInForThemes(themes)
+  };
+}
+
+function validateImportedPuzzle(fen, solution, expectedLevel, lichessMateIn = null) {
+  const chess = new Chess(fen);
+  for (const uci of solution) {
+    let played;
+    try {
+      played = chess.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        ...(uci[4] ? { promotion: uci[4] } : {})
+      });
+    } catch {
+      return null;
+    }
+    if (!played) return null;
+  }
+
+  const analysis = analyzePuzzleCandidate(fen);
+  const startsWithMate = (() => {
+    const sim = new Chess(fen);
+    try {
+      sim.move({
+        from: solution[0].slice(0, 2),
+        to: solution[0].slice(2, 4),
+        ...(solution[0][4] ? { promotion: solution[0][4] } : {})
+      });
+      return sim.isCheckmate();
+    } catch {
+      return false;
+    }
+  })();
+
+  // Lichess solutions are Stockfish-verified. We still reject clear contradictions:
+  // - a shorter forced mate exists than the stored line implies;
+  // - our shallow mate detector finds a unique mate-in-1 but Lichess wants more moves.
+  if (analysis?.kind === 'mate_in_1' && solution.length !== 1) return null;
+  if (startsWithMate && solution.length !== 1) return null;
+
+  let level = expectedLevel;
+  let mateIn = analysis?.mateIn ?? (startsWithMate ? 1 : lichessMateIn ?? null);
+  let kind =
+    analysis?.kind ??
+    (startsWithMate ? 'mate_in_1' : lichessMateIn ? `mate_in_${lichessMateIn}` : 'lichess');
+  let theme = analysis?.theme ?? null;
+
+  if (!analysis && startsWithMate) {
+    kind = 'mate_in_1';
+    mateIn = 1;
+    level = 'very_easy';
+    theme = 'Mat en un coup';
+  }
+
+  return {
+    level: LEVELS.includes(level) ? level : expectedLevel,
+    kind,
+    mateIn,
+    theme
+  };
+}
+
+async function downloadToFile(url, destination) {
+  const response = await fetch(url);
+  if (!response.ok || !response.body) {
+    throw new Error(`Téléchargement Lichess échoué: ${response.status} ${response.statusText}`);
+  }
+  const { writeFile } = await import('node:fs/promises');
+  const { Readable } = await import('node:stream');
+  const { pipeline } = await import('node:stream/promises');
+  await pipeline(Readable.fromWeb(response.body), (await import('node:fs')).createWriteStream(destination));
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const config = loadConfig(process.env);
+  const db = openDatabase({ config, logger });
+  const puzzles = createPuzzlesRepository(db);
+
+  let file = args.file;
+  if (!file) {
+    const cacheDir = path.resolve(process.cwd(), 'data', 'lichess');
+    await mkdir(cacheDir, { recursive: true });
+    file = path.join(cacheDir, 'lichess_db_puzzle.csv.zst');
+    const exists = await stat(file).catch(() => null);
+    if (!exists || args.overwrite) {
+      logger.info(`Téléchargement des puzzles Lichess vers ${file}…`);
+      await downloadToFile(args.url, file);
+    }
+  }
+
+  if (args.backfill) {
+    let scanned = 0;
+    let matched = 0;
+    let updated = 0;
+    const stream = createReadStream(file).pipe(createZstdDecompress());
+    const rl = createInterface({ input: stream, crlfDelay: Infinity });
+    let headerSeen = false;
+
+    for await (const line of rl) {
+      if (!headerSeen) {
+        headerSeen = line.toLowerCase().startsWith('puzzleid');
+        continue;
+      }
+      if (!line.trim()) continue;
+      scanned += 1;
+      const row = parseCsvLine(line);
+      if (row.length < 8) continue;
+      const externalId = `lichess:${row[0]}`;
+      const existing = puzzles.findByExternalId(externalId);
+      if (!existing) continue;
+      matched += 1;
+      const lichessMateIn = mateInForThemes(row[7]);
+      const nextMateIn = lichessMateIn ?? existing.mate_in ?? null;
+      const currentKind = existing.kind ?? null;
+      const nextKind =
+        nextMateIn && (!currentKind || currentKind === 'lichess')
+          ? `mate_in_${nextMateIn}`
+          : currentKind;
+      if ((existing.mate_in ?? null) === nextMateIn && currentKind === nextKind) continue;
+      if (!args.dryRun) {
+        puzzles.updateMetadata(existing.id, {
+          kind: nextKind,
+          mateIn: nextMateIn,
+          updatedAt: new Date().toISOString()
+        });
+      }
+      updated += 1;
+    }
+
+    logger.info(
+      `Backfill Lichess terminé: ${scanned} lignes lues, ${matched} problèmes trouvés, ${updated} mis à jour${args.dryRun ? ' (simulation)' : ''}`
+    );
+    db.close();
+    return;
+  }
+
+  const needed = new Map();
+  const counts = puzzles.countBuiltinsByLevel();
+  for (const level of args.levels) {
+    needed.set(level, Math.max(0, args.perLevel - (counts[level] ?? 0)));
+  }
+
+  if ([...needed.values()].every((value) => value <= 0)) {
+    logger.info('Catalogue déjà complet pour les niveaux demandés.');
+    await puzzles && db.close();
+    return;
+  }
+
+  const inserted = Object.fromEntries(LEVELS.map((level) => [level, 0]));
+  const seenFen = new Set();
+  const now = new Date().toISOString();
+  let scanned = 0;
+  let rejected = 0;
+
+  const stream = createReadStream(file).pipe(createZstdDecompress());
+  const rl = createInterface({ input: stream, crlfDelay: Infinity });
+  let headerSeen = false;
+
+  for await (const line of rl) {
+    if (!headerSeen) {
+      headerSeen = line.toLowerCase().startsWith('puzzleid');
+      continue;
+    }
+    if (!line.trim()) continue;
+    scanned += 1;
+
+    const row = parseCsvLine(line);
+    if (row.length < 8) {
+      rejected += 1;
+      continue;
+    }
+
+    const candidate = splitLichessPuzzle(row);
+    if (!candidate) {
+      rejected += 1;
+      continue;
+    }
+
+    const remaining = needed.get(candidate.level) ?? 0;
+    if (remaining <= 0 || inserted[candidate.level] >= remaining) continue;
+    if (seenFen.has(candidate.fen)) continue;
+    seenFen.add(candidate.fen);
+    if (puzzles.existsByFen(candidate.fen)) continue;
+    if (puzzles.findByExternalId(candidate.externalId)) continue;
+
+    const validated = validateImportedPuzzle(
+      candidate.fen,
+      candidate.solution,
+      candidate.level,
+      candidate.lichessMateIn
+    );
+    if (!validated) {
+      rejected += 1;
+      continue;
+    }
+
+    const targetLevel = validated.level;
+    const targetRemaining = needed.get(targetLevel) ?? 0;
+    if (targetRemaining <= 0 || inserted[targetLevel] >= targetRemaining) continue;
+
+    if (!args.dryRun) {
+      puzzles.insert({
+        id: `lichess-${candidate.externalId.replace('lichess:', '')}`,
+        title: `Problème ${candidate.externalId}`,
+        fen: candidate.fen,
+        solution: candidate.solution,
+        level: targetLevel,
+        theme: candidate.theme,
+        source: 'builtin',
+        creatorUserId: null,
+        groupId: null,
+        visibility: 'public',
+        shareToken: null,
+        generated: true,
+        kind: validated.kind,
+        mateIn: validated.mateIn,
+        externalId: candidate.externalId,
+        rating: candidate.rating,
+        signature: `${candidate.fen}|${candidate.solution.join(' ')}`,
+        createdAt: now,
+        updatedAt: now
+      });
+    }
+    inserted[targetLevel] += 1;
+
+    if (LEVELS.every((level) => inserted[level] >= (needed.get(level) ?? 0))) {
+      break;
+    }
+  }
+
+  const finalCounts = puzzles.countBuiltinsByLevel();
+  logger.info(
+    `Import Lichess terminé: ${scanned} lignes lues, ${rejected} rejetées, insertions=${JSON.stringify(inserted)}, totaux=${JSON.stringify(finalCounts)}`
+  );
+  db.close();
+}
+
+await main();

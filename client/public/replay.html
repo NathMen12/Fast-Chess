@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Replay - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/board.css">
+  <link rel="stylesheet" href="/static/css/replay.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <a class="back-link" href="/leaderboard">Retour au classement</a>
+      <header class="replay-header">
+        <div>
+          <span class="hero__eyebrow">Replay</span>
+          <h1 id="replay-title">Partie</h1>
+          <p id="replay-meta" class="hint">Chargement...</p>
+        </div>
+        <a class="button button--ghost" id="replay-back" href="/leaderboard">Retour</a>
+      </header>
+
+      <div id="replay-error" class="card replay-error" hidden>
+        <p id="replay-error-text">Replay indisponible.</p>
+      </div>
+
+      <div id="replay-root" class="replay-layout" hidden>
+        <div class="replay-player" id="replay-white"></div>
+        <div class="replay-board" id="replay-board"></div>
+        <div class="replay-player" id="replay-black"></div>
+      </div>
+
+      <section class="card replay-controls" id="replay-controls" hidden>
+        <div class="replay-buttons">
+          <button class="button button--ghost button--small" type="button" id="replay-first">Début</button>
+          <button class="button button--ghost button--small" type="button" id="replay-prev">Précédent</button>
+          <button class="button button--small" type="button" id="replay-play">Lecture</button>
+          <button class="button button--ghost button--small" type="button" id="replay-next">Suivant</button>
+          <button class="button button--ghost button--small" type="button" id="replay-last">Fin</button>
+        </div>
+        <label class="replay-speed">
+          Vitesse
+          <select id="replay-speed">
+            <option value="0.5">0,5x</option>
+            <option value="1" selected>1x</option>
+            <option value="2">2x</option>
+            <option value="4">4x</option>
+          </select>
+        </label>
+        <span class="replay-counter" id="replay-counter">Coup 0 / 0</span>
+      </section>
+
+      <section class="card replay-moves" id="replay-moves" hidden>
+        <h2>Coups</h2>
+        <div id="replay-move-list" class="replay-move-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Replay</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/ui.js"></script>
+  <script type="module" src="/static/js/replay.js"></script>
+</body>
+</html>

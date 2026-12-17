@@ -10,6 +10,8 @@ const RANKED_CTE = `
         ORDER BY elo DESC, lower(display_name) ASC, id ASC
       ) AS rank
     FROM users
+    WHERE is_group_only = 0
+      AND COALESCE(leaderboard_hidden, 0) = 0
   ),
   stats AS (
     SELECT
@@ -25,6 +27,7 @@ const RANKED_CTE = `
         CASE WHEN result = '0-1' THEN 1 ELSE 0 END AS lost
       FROM games
       WHERE mode = 'ranked'
+        AND group_id IS NULL
         AND status = 'finished'
         AND elo_applied = 1
         AND white_user_id IS NOT NULL
@@ -36,6 +39,7 @@ const RANKED_CTE = `
         CASE WHEN result = '1-0' THEN 1 ELSE 0 END AS lost
       FROM games
       WHERE mode = 'ranked'
+        AND group_id IS NULL
         AND status = 'finished'
         AND elo_applied = 1
         AND black_user_id IS NOT NULL
@@ -104,7 +108,9 @@ export function createLeaderboardRepository(db) {
      LEFT JOIN stats s ON s.user_id = r.id
      WHERE r.id = @id`
   );
-  const countUsers = db.prepare('SELECT COUNT(*) AS total FROM users');
+  const countUsers = db.prepare(
+    'SELECT COUNT(*) AS total FROM users WHERE is_group_only = 0 AND COALESCE(leaderboard_hidden, 0) = 0'
+  );
   const recentRanked = db.prepare(
     `SELECT
        g.id,
@@ -124,6 +130,7 @@ export function createLeaderboardRepository(db) {
        ELSE g.white_user_id
      END
      WHERE g.mode = 'ranked'
+       AND g.group_id IS NULL
        AND g.status = 'finished'
        AND g.elo_applied = 1
        AND (g.white_user_id = @id OR g.black_user_id = @id)

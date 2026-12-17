@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireUser } from '../auth/middleware.js';
+import { requireGlobalUser } from '../auth/middleware.js';
 import { validateHandle } from '../auth/validation.js';
 import { AppError, ConflictError, NotFoundError } from '../utils/errors.js';
 import { createRateLimiter } from '../utils/rate-limit.js';
@@ -41,7 +41,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     next();
   });
 
-  router.get('/', requireUser, (req, res) => {
+  router.get('/', requireGlobalUser, (req, res) => {
     const list = friends.list(req.user.id).map((friend) => ({
       ...publicPlayer(friend),
       friendsSince: friend.friendsSince
@@ -49,7 +49,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     res.json({ friends: list });
   });
 
-  router.get('/requests', requireUser, (req, res) => {
+  router.get('/requests', requireGlobalUser, (req, res) => {
     res.json({
       incoming: friends.incoming(req.user.id).map((request) => ({
         id: request.id,
@@ -64,7 +64,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     });
   });
 
-  router.get('/search', requireUser, searchLimiter, (req, res) => {
+  router.get('/search', requireGlobalUser, searchLimiter, (req, res) => {
     const rawQuery = String(req.query.q ?? '').trim();
     if (!SEARCH_PATTERN.test(rawQuery)) {
       throw new AppError('Recherche invalide: 2 caractères minimum.', {
@@ -82,7 +82,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     res.json({ results });
   });
 
-  router.post('/requests', requireUser, requestLimiter, (req, res) => {
+  router.post('/requests', requireGlobalUser, requestLimiter, (req, res) => {
     const body = readObjectBody(req.body);
     const handle = validateHandle(body.handle ?? body.username);
     const target = users.findByHandle(handle);
@@ -127,7 +127,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     throw new ConflictError('Demande impossible.');
   });
 
-  router.post('/requests/:id/accept', requireUser, (req, res) => {
+  router.post('/requests/:id/accept', requireGlobalUser, (req, res) => {
     const requestId = Number(req.params.id);
     const request = friends.accept(requestId, req.user.id);
     if (!request) throw new NotFoundError('Demande introuvable.');
@@ -144,7 +144,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     res.json({ friend: publicPlayer(requester) });
   });
 
-  router.post('/requests/:id/decline', requireUser, (req, res) => {
+  router.post('/requests/:id/decline', requireGlobalUser, (req, res) => {
     const requestId = Number(req.params.id);
     const request = friends.decline(requestId, req.user.id);
     if (!request) throw new NotFoundError('Demande introuvable.');
@@ -158,7 +158,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     res.status(204).end();
   });
 
-  router.delete('/:userId', requireUser, (req, res) => {
+  router.delete('/:userId', requireGlobalUser, (req, res) => {
     const otherId = Number(req.params.userId);
     const removed = friends.removeFriend(req.user.id, otherId);
     if (!removed) throw new NotFoundError('Amitié introuvable.');

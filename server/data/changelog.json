@@ -1,0 +1,265 @@
+[
+  {
+    "version": "1.2.5",
+    "date": "2026-12-16",
+    "title": "Objectif visible et navigation corrigée",
+    "added": [
+      "Nombre de coups joueur exposé pour chaque problème, y compris les problèmes tactiques.",
+      "Objectif affiché dans les métadonnées du problème et dans le défi du jour."
+    ],
+    "improved": [
+      "Les scripts JavaScript sont servis sans cache pour éviter les anciennes versions."
+    ],
+    "fixed": [
+      "Onglet Problèmes affiché en double dans la navigation.",
+      "Objectif de mat ou de tactique invisible sur la page de résolution."
+    ]
+  },
+  {
+    "version": "1.2.4",
+    "date": "2026-12-16",
+    "title": "Problèmes plus clairs et éditeur guidé",
+    "added": [
+      "Objectif affiché sur chaque problème : mat en N coups, gain de matériel ou tactique.",
+      "Bouton Passer pour sauter un problème sans compter d’échec.",
+      "Assistant de création en trois étapes : position, solution, publication."
+    ],
+    "improved": [
+      "La solution se déroule avec une animation des pièces, coup par coup.",
+      "L’éditeur explique chaque action et détecte le mat dans la solution.",
+      "La page Problèmes n’affiche plus les compteurs ni les titres en double."
+    ],
+    "fixed": [
+      "Textes de statistiques redondants dans la liste des niveaux.",
+      "Boutons « Revoir les échecs » en double."
+    ]
+  },
+  {
+    "version": "1.2.3",
+    "date": "2026-12-16",
+    "title": "Catalogue Lichess et problèmes plus fiables",
+    "added": [
+      "Import du catalogue Lichess par difficulté, avec 1000 problèmes intégrés par niveau.",
+      "Génération continue des problèmes jusqu’au plafond de 1000 par niveau, avec purge des plus anciens problèmes générés.",
+      "Transitions en fondu et animations des coups entre les problèmes d’une série."
+    ],
+    "improved": [
+      "La sélection varie les familles de problèmes pour éviter de répéter la même technique.",
+      "Les solutions acceptent un mat immédiat plus court que la ligne annoncée.",
+      "Les problèmes générés peuvent être purgés même s’ils ont déjà été tentés."
+    ],
+    "fixed": [
+      "Fiabilité des solutions annoncées en un ou deux coups.",
+      "Diversité des problèmes très faciles."
+    ]
+  },
+  {
+    "version": "1.2.2",
+    "date": "2026-12-15",
+    "title": "Chaîne de problèmes par niveau",
+    "added": [
+      "Page Problèmes recentree sur le choix du niveau, avec compteurs de progression.",
+      "Enchaînement automatique après une réussite, choix manuel après un échec.",
+      "Revoir les échecs depuis chaque niveau.",
+      "Défi quotidien de cinq problèmes, un par niveau."
+    ],
+    "improved": [
+      "Les problèmes très mal réussis sont dépriorisés dans la chaîne."
+    ],
+    "fixed": []
+  },
+  {
+    "version": "1.2.1",
+    "date": "2026-12-15",
+    "title": "Éditeur corrigé et génération de problèmes",
+    "added": [
+      "Génération automatique de problèmes par niveau quand la réserve descend sous le seuil.",
+      "Métriques de génération et de charge exposées sur /health.",
+      "Nouvelle configuration PUZZLE_GENERATION_* pour piloter le générateur."
+    ],
+    "improved": [],
+    "fixed": [
+      "Grille de l’éditeur visuel qui s’écrasait : cases et pièces retrouvent une hauteur régulière."
+    ]
+  },
+  {
+    "version": "1.2.0",
+    "date": "2026-12-15",
+    "title": "Problèmes tactiques, classement masquable et curseurs filtrés",
+    "added": [
+      "Nouveau mode Problèmes avec cinq niveaux : très facile, facile, moyen, difficile et expert.",
+      "Catalogue intégré de 10 problèmes tactiques validés côté serveur.",
+      "Éditeur visuel pour créer ses propres problèmes et jouer la solution attendue.",
+      "Partage des problèmes créés par un lien public.",
+      "Problèmes rattachés à un groupe, avec onglet Problèmes dans la page du groupe.",
+      "Suivi des essais visible par le créateur et par les admins du groupe.",
+      "Choix dans les paramètres de ne pas apparaître dans le classement mondial."
+    ],
+    "improved": [
+      "En partie, le curseur adverse n’est plus montré aux joueurs ; les spectateurs continuent de voir les deux curseurs.",
+      "Les replays affichent les coups sans curseur.",
+      "Les invités peuvent tenter un problème public sans faire gonfler les statistiques."
+    ],
+    "fixed": [
+      "Propagation des curseurs adverses entre joueurs pendant les parties."
+    ]
+  },
+  {
+    "version": "1.1.0",
+    "date": "2026-12-08",
+    "title": "Refonte visuelle du club",
+    "added": [
+      "Nouvelle direction éditoriale : ivoire, encre verte, laiton et accent oxblood.",
+      "Accueil avec échiquier décoratif et modes de jeu présentés comme un registre.",
+      "Pages de connexion et d’inscription en deux colonnes avec panneau de club.",
+      "Tableaux, groupes, profils et historique dans un style feuille de match.",
+      "Chargement des CSS sans cache pour éviter les styles périmés."
+    ],
+    "improved": [
+      "Header, footer, boutons, formulaires, modales et messages harmonisés.",
+      "Plateau entouré d’un cadre bois et laiton, bandeaux joueurs et pendule plus lisibles.",
+      "Groupes avec en-tête de club, navigation latérale et sections plus aérées.",
+      "Responsive revu de 360 px à 1440 px, avec cibles tactiles de 44 px.",
+      "Classement, amis, paramètres, admin, changelog et pages d’erreur alignés sur le nouveau système."
+    ],
+    "fixed": [
+      "Déclarations CSS orphelines dans pages.css.",
+      "Boutons segmentés trop petits sur mobile.",
+      "Conflits entre les classes d’actions de groupe.",
+      "Doublon du conteneur de notifications.",
+      "Ordre de chargement des feuilles de styles incohérent selon les pages."
+    ]
+  },
+  {
+    "version": "1.0.6",
+    "date": "2026-11-17",
+    "title": "Version affichée instantanément",
+    "added": [],
+    "improved": [
+      "La version et le changelog sont relus à chaque requête, sans redémarrage du serveur.",
+      "Le script de version n’est plus mis en cache.",
+      "Le badge de version existant est mis à jour au lieu d’être ignoré."
+    ],
+    "fixed": [
+      "Ancienne version encore affichée après une mise à jour."
+    ]
+  },
+  {
+    "version": "1.0.5",
+    "date": "2026-11-17",
+    "title": "Animations globales et cartes de groupe",
+    "added": [
+      "Animation d’entrée discrète sur toutes les pages, désactivée pendant les parties."
+    ],
+    "improved": [
+      "Titres des cartes de groupe alignés en haut à gauche.",
+      "Classement du groupe simplifié : suppression du doublon Top membres.",
+      "Tableau de bord allégé : suppression du compteur d’admins."
+    ],
+    "fixed": [
+      "Conflit de styles entre les cartes de groupe et les cartes de section."
+    ]
+  },
+  {
+    "version": "1.0.4",
+    "date": "2026-11-17",
+    "title": "Transitions entre les sections de groupe",
+    "added": [
+      "Animations douces de fondu et de glissement lors du changement d’onglet d’un groupe."
+    ],
+    "improved": [
+      "Le contenu reste visible pendant le chargement des nouvelles données.",
+      "Les rafraîchissements automatiques et les mises à jour de données ne rejouent pas l’animation.",
+      "Respect de prefers-reduced-motion."
+    ],
+    "fixed": [
+      "Clignotement du contenu lors des changements de section du groupe."
+    ]
+  },
+  {
+    "version": "1.0.3",
+    "date": "2026-11-17",
+    "title": "Curseurs, pendules et pages de groupe",
+    "added": [
+      "Page dédiée de création d’une partie de groupe avec adversaire, cadence, couleur et bot.",
+      "Interpolation animée des curseurs dans les replays, avec plusieurs positions enregistrées par coup."
+    ],
+    "improved": [
+      "Curseurs à nouveau ronds et bien centrés sur le pointeur.",
+      "Pendules des parties de groupe corrigées : elles démarrent quand les deux joueurs sont connectés.",
+      "Page Paramètres du groupe : titre en haut, cartes sur deux colonnes et accès plus lisible."
+    ],
+    "fixed": [
+      "Téléportation des curseurs pendant le replay.",
+      "Bouton de création de partie du groupe remplacé par une vraie page.",
+      "Parties de groupe contre bot sans pendule, comme prévu."
+    ]
+  },
+  {
+    "version": "1.0.2",
+    "date": "2026-11-17",
+    "title": "Groupes réorganisés, replays et correctifs",
+    "added": [
+      "Pages dédiées pour créer un groupe, le rejoindre, gérer les accès et séparer parties en cours et parties en attente.",
+      "Enregistrement des curseurs pendant les parties et replay avec curseurs des deux joueurs.",
+      "Animation des pièces dans le replay, lecture, pause et vitesses 0,5x, 1x, 2x et 4x."
+    ],
+    "improved": [
+      "Tableau de bord, classement, membres, paramètres et historique du groupe refondus.",
+      "Démarrage automatique de la partie pour le créateur lorsqu’un joueur rejoint son attente.",
+      "Curseur aligné exactement sur le pointeur, y compris pour les spectateurs.",
+      "Comptes de groupe exclus du classement public et des profils publics.",
+      "Parties classées de groupe séparées de l’ELO global."
+    ],
+    "fixed": [
+      "Bouton de régénération du code du groupe fonctionnel depuis le header.",
+      "Nom et ELO des membres du top affichés sur des lignes séparées.",
+      "Texte « Chargement... » qui restait affiché dans les pages du groupe."
+    ]
+  },
+  {
+    "version": "1.0.1",
+    "date": "2026-11-17",
+    "title": "Groupes, changelog et affichage de la version",
+    "added": [
+      "Groupes privés avec propriétaire, admins, membres et comptes de groupe sans compte global.",
+      "Pages groupes, tableau de bord, parties, classement, membres, historique et paramètres.",
+      "Parties de groupe en attente, classées ou amicales, avec ou sans pendule, contre un joueur ou un bot.",
+      "Spectature des parties de groupe avec les deux curseurs et plateau orienté blanc à gauche.",
+      "Replay des parties de groupe avec lecture, pause et vitesses 0,5x, 1x, 2x et 4x.",
+      "Modification manuelle de l'ELO groupe par le propriétaire.",
+      "Présence en ligne dans la liste des membres du groupe.",
+      "Affichage de la version en bas à droite de toutes les pages.",
+      "Page changelog avec l'historique par version."
+    ],
+    "improved": [
+      "Icônes de groupe prédéfinies et upload personnalisé pour le propriétaire.",
+      "Liste des membres avec rôles, ELO groupe, statistiques et statut en ligne.",
+      "Responsive du plateau spectateur et des coordonnées externes à 360 px.",
+      "Navigation adaptée aux comptes de groupe, limités à leur groupe."
+    ],
+    "fixed": [
+      "Contraste du panneau d'administration renforcé.",
+      "Transparence des pièces corrigée sur mobile.",
+      "Coordonnées du plateau désormais toujours visibles."
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-11-17",
+    "title": "Version initiale de Fast Chess",
+    "added": [
+      "Jeu d'échecs en temps réel avec arbitrage serveur, pendules, reprise et historique.",
+      "Modes Entraînement, Classé et Personnalisée.",
+      "Cinq bots avec styles et niveaux, files d'attente et ELO global.",
+      "Comptes, profils, amis, invitations et classement mondial.",
+      "Panneau d'administration avec gestion des comptes et des rôles.",
+      "Interface responsive, menu mobile et animations de plateau."
+    ],
+    "improved": [
+      "Validation serveur des coups, pendules et résultats.",
+      "Journalisation centralisée et audit de qualité du code."
+    ],
+    "fixed": []
+  }
+]

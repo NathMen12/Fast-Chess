@@ -1,0 +1,127 @@
+.changelog {
+  display: flex;
+  flex-direction: column;
+  max-width: 54rem;
+  border-left: 1px solid var(--line-strong);
+  padding-left: var(--space-5);
+}
+
+.changelog-entry {
+  position: relative;
+  padding: var(--space-5) 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+}
+
+.changelog-entry:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.changelog-entry::before {
+  content: "";
+  position: absolute;
+  top: 1.65rem;
+  left: calc(-1 * var(--space-5) - 5px);
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--surface);
+  border-radius: 50%;
+  background: var(--brass);
+}
+
+.changelog-entry:first-child::before {
+  top: 0.2rem;
+}
+
+.changelog-entry__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.changelog-version {
+  display: inline-block;
+  padding: 0.12rem 0.45rem;
+  border: 1px solid var(--brass);
+  border-radius: var(--radius-xs);
+  background: var(--brass-soft);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.changelog-title {
+  margin: 0;
+  font-size: 1.4rem;
+  overflow-wrap: anywhere;
+}
+
+.changelog-date {
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+
+.changelog-section {
+  margin-top: var(--space-4);
+}
+
+.changelog-section h3 {
+  margin-bottom: var(--space-2);
+  color: var(--ink-muted);
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.changelog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.changelog-list li {
+  color: var(--ink-soft);
+}
+
+.changelog-section--added h3 {
+  color: var(--sage-strong);
+}
+
+.changelog-section--fixed h3 {
+  color: var(--oxblood);
+}
+
+@media (max-width: 620px) {
+  .changelog {
+    padding-left: var(--space-4);
+  }
+
+  .changelog-entry {
+    padding-block: var(--space-4);
+  }
+
+  .changelog-entry::before {
+    left: calc(-1 * var(--space-4) - 5px);
+  }
+
+  .changelog-entry__head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .changelog-date {
+    grid-row: 2;
+  }
+}

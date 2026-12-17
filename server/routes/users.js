@@ -7,7 +7,7 @@ export function createUsersRouter({ users }) {
 
   router.get('/:handle', (req, res) => {
     const user = users.findByHandle(normalizeHandle(req.params.handle));
-    if (!user) {
+    if (!user || user.isGroupOnly) {
       throw new NotFoundError('Joueur introuvable.');
     }
 

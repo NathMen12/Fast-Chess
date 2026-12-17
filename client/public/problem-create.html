@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Créer un problème - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/board.css">
+  <link rel="stylesheet" href="/static/css/problems.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/problems" aria-current="page">Problèmes</a></li>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container problem-create-page">
+      <header class="page-header">
+        <div>
+          <span class="hero__eyebrow">Création</span>
+          <h1>Composer un problème</h1>
+          <p>Trois étapes simples : la position, la solution, puis la publication.</p>
+        </div>
+        <a class="button button--ghost" href="/problems">Retour aux problèmes</a>
+      </header>
+
+      <p id="problem-create-message" class="form-message" role="alert" tabindex="-1" hidden></p>
+
+      <ol class="editor-stepper" aria-label="Étapes de création">
+        <li data-step-indicator="position" class="is-current"><span>1</span> Position</li>
+        <li data-step-indicator="solution"><span>2</span> Solution</li>
+        <li data-step-indicator="info"><span>3</span> Publier</li>
+      </ol>
+
+      <section class="card problem-editor-card">
+        <form id="problem-create-form" novalidate>
+          <section class="editor-step" data-step="position" aria-labelledby="step-position-title">
+            <h2 id="step-position-title">1. Placez les pièces</h2>
+            <p class="hint">
+              Cliquez sur une pièce dans la palette puis sur une case pour la poser.
+              Avec « Déplacer », cliquez une pièce sur le plateau puis sa case d’arrivée.
+            </p>
+
+            <div class="editor-toolbar" role="group" aria-label="Outils d’édition">
+              <button class="button button--ghost button--small is-active" type="button" data-tool="move">Déplacer</button>
+              <button class="button button--ghost button--small" type="button" data-tool="erase">Effacer une case</button>
+            </div>
+
+            <div class="editor-palette" role="group" aria-label="Pièces à ajouter">
+              <div class="editor-palette__group">
+                <span class="editor-palette__label">Blancs</span>
+                <div class="editor-palette__pieces">
+                  <button class="button button--ghost button--small editor-piece" type="button" data-piece="wK" aria-label="Roi blanc" title="Roi blanc"><img src="/assets/w_King.png?v=2" alt=""></button>
+                  <button class="button button--ghost button--small editor-piece" type="button" data-piece="wQ" aria-label="Dame blanche" title="Dame blanche"><img src="/assets/w_Queen.png?v=2" alt=""></button>
+                  <button class="button button--ghost button--small editor-piece" type="button" data-piece="wR" aria-label="Tour blanche" title="Tour blanche"><img src="/assets/w_Rook.png?v=2" alt=""></button>
+                  <button class="button button--ghost button--small editor-piece" type="button" data-piece="wB" aria-label="Fou blanc" title="Fou blanc"><img src="/assets/w_Bishop.png?v=2" alt=""></button>
+                  <button class="button button--ghost button--small editor-piece" type="button" data-piece="wN" aria-label="Cavalier blanc" title="Cavalier blanc"><img src="/assets/w_Knight.png?v=2" alt=""></button>
+                  <button class="button button--ghost button--small editor-piece" type="button" data-piece="wP" aria-label="Pion blanc" title="Pion blanc"><img src="/assets/w_Pawn.png?v=2" alt=""></button>
+                </div>
+              </div>
+              <div class="editor-palette__group">
+                <span class="editor-palette__label">Noirs</span>
+                <div class="editor-palette__pieces">
+                  <button class="button button--ghost button--small editor-piece" type="button" data-piece="bK" aria-label="Roi noir" title="Roi noir"><img src="/assets/b_King.png?v=2" alt=""></button>
+                  <button class="button button--ghost button--small editor-piece" type="button" data-piece="bQ" aria-label="Dame noire" title="Dame noire"><img src="/assets/b_Queen.png?v=2" alt=""></button>
+                  <button class="button button--ghost button--small editor-piece" type="button" data-piece="bR" aria-label="Tour noire" title="Tour noire"><img src="/assets/b_Rook.png?v=2" alt=""></button>
+                  <button class="button button--ghost button--small editor-piece" type="button" data-piece="bB" aria-label="Fou noir" title="Fou noir"><img src="/assets/b_Bishop.png?v=2" alt=""></button>
+                  <button class="button button--ghost button--small editor-piece" type="button" data-piece="bN" aria-label="Cavalier noir" title="Cavalier noir"><img src="/assets/b_Knight.png?v=2" alt=""></button>
+                  <button class="button button--ghost button--small editor-piece" type="button" data-piece="bP" aria-label="Pion noir" title="Pion noir"><img src="/assets/b_Pawn.png?v=2" alt=""></button>
+                </div>
+              </div>
+            </div>
+
+            <div id="problem-editor-board" class="problem-editor-board" aria-label="Éditeur de position"></div>
+
+            <div class="editor-position-settings">
+              <div class="field">
+                <label for="problem-turn-input">Qui joue le premier coup ?</label>
+                <select id="problem-turn-input" name="turn">
+                  <option value="w">Aux Blancs</option>
+                  <option value="b">Aux Noirs</option>
+                </select>
+              </div>
+              <div class="problem-editor-actions">
+                <button class="button button--ghost" type="button" id="problem-clear-board">Vider le plateau</button>
+                <button class="button button--ghost" type="button" id="problem-start-position">Position initiale</button>
+              </div>
+            </div>
+
+            <details class="editor-advanced">
+              <summary>Options avancées (roques et code FEN)</summary>
+              <div class="field">
+                <label for="problem-castling-input">Rocades disponibles</label>
+                <input id="problem-castling-input" name="castling" type="text" maxlength="4" value="-" autocapitalize="characters" spellcheck="false">
+                <span class="hint">Utilisez K, Q, k, q ou - si aucune rocade n’est possible.</span>
+              </div>
+              <div class="field">
+                <label for="problem-fen-input">Code FEN généré</label>
+                <input id="problem-fen-input" name="fen" type="text" readonly>
+              </div>
+            </details>
+
+            <div class="editor-step__actions">
+              <button class="button" type="button" id="problem-step-next-solution">Choisir la solution</button>
+            </div>
+          </section>
+
+          <section class="editor-step" data-step="solution" aria-labelledby="step-solution-title" hidden>
+            <h2 id="step-solution-title">2. Indiquez la solution</h2>
+            <p class="hint">
+              Jouez les coups dans l’ordre : votre coup, la réponse de l’adversaire, puis votre coup suivant.
+            </p>
+
+            <p id="problem-solution-prompt" class="editor-solution-prompt">Coup 1 : votre coup</p>
+
+            <div id="problem-solution-board" class="problem-solution-board" aria-label="Plateau de saisie de la solution"></div>
+
+            <div class="problem-solution-meta">
+              <span id="problem-solution-turn">Trait aux Blancs</span>
+              <span id="problem-solution-count">0 coup</span>
+            </div>
+
+            <p id="problem-solution-objective" class="editor-objective" hidden></p>
+
+            <ol id="problem-solution-list" class="problem-solution-list" aria-live="polite"></ol>
+
+            <div class="problem-editor-actions">
+              <button class="button button--ghost" type="button" id="problem-undo-move">Annuler le dernier coup</button>
+              <button class="button button--ghost" type="button" id="problem-clear-solution">Effacer la solution</button>
+            </div>
+
+            <div class="editor-step__actions">
+              <button class="button button--ghost" type="button" id="problem-step-back-position">Retour à la position</button>
+              <button class="button" type="button" id="problem-step-next-info">Continuer</button>
+            </div>
+          </section>
+
+          <section class="editor-step" data-step="info" aria-labelledby="step-info-title" hidden>
+            <h2 id="step-info-title">3. Décrivez et publiez</h2>
+            <p class="hint">Donnez un titre à votre problème, choisissez son niveau, puis publiez-le.</p>
+
+            <div class="field">
+              <label for="problem-title-input">Titre</label>
+              <input id="problem-title-input" name="title" type="text" maxlength="80" required>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="problem-level-input">Niveau</label>
+                <select id="problem-level-input" name="level" required>
+                  <option value="very_easy">Très facile</option>
+                  <option value="easy">Facile</option>
+                  <option value="medium" selected>Moyen</option>
+                  <option value="hard">Difficile</option>
+                  <option value="expert">Expert</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="problem-theme-input">Thème (optionnel)</label>
+                <input id="problem-theme-input" name="theme" type="text" maxlength="40" placeholder="Ex. Fourchette">
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="problem-group-input">Groupe (optionnel)</label>
+              <select id="problem-group-input" name="groupId">
+                <option value="">Aucun groupe — problème public par lien</option>
+              </select>
+              <span class="hint">Si un groupe est choisi, le problème est réservé aux membres pour être tenté et compté.</span>
+            </div>
+
+            <div id="problem-publish-summary" class="problem-publish-summary"></div>
+
+            <div class="editor-step__actions">
+              <button class="button button--ghost" type="button" id="problem-step-back-solution">Retour à la solution</button>
+              <button class="button" type="button" id="problem-publish">Publier le problème</button>
+              <a class="button button--ghost" href="/problems">Annuler</a>
+            </div>
+
+            <p id="problem-share-box" class="problem-share-box" hidden>
+              Lien de partage : <a id="problem-share-link" href="#">Ouvrir le problème</a>
+            </p>
+          </section>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Problèmes tactiques</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/ui.js"></script>
+  <script type="module" src="/static/js/problem-create.js"></script>
+</body>
+</html>

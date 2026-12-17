@@ -1,6 +1,9 @@
 import { api } from './api.js';
 import { setFormMessage, clearFormMessage } from './ui.js';
 
+const REFRESH_MS = 5000;
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const list = document.getElementById('leaderboard-list');
 const totalElement = document.getElementById('leaderboard-total');
 const meElement = document.getElementById('leaderboard-me');
@@ -10,6 +13,11 @@ const clearButton = document.getElementById('leaderboard-clear');
 const message = document.getElementById('leaderboard-message');
 
 let currentUser = null;
+let currentTerm = '';
+let lastRenderedTerm = null;
+let lastSignature = '';
+let lastPlayers = new Map();
+let requestId = 0;
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -21,6 +29,7 @@ function element(tag, className, text) {
 function playerRow(player, myId) {
   const row = element('a', 'leaderboard-row');
   row.href = `/players/${encodeURIComponent(player.handle)}`;
+  row.dataset.playerId = String(player.id);
   if (player.id === myId) row.classList.add('is-me');
 
   const rank = element('span', 'leaderboard-rank', `#${player.rank}`);
@@ -51,8 +60,7 @@ function renderPlayers(players, myId) {
   list.replaceChildren();
 
   if (players.length === 0) {
-    const empty = element('p', 'leaderboard-empty', 'Aucun joueur trouvé.');
-    list.append(empty);
+    list.append(element('p', 'leaderboard-empty', 'Aucun joueur trouvé.'));
     return;
   }
 
@@ -77,7 +85,14 @@ function renderMe(me, loggedIn) {
   }
 
   if (!me) {
-    meElement.append(element('p', 'hint', 'Votre position est indisponible.'));
+    const text = element('p', 'leaderboard-me__text');
+    text.append(
+      document.createTextNode('Vous avez choisi de ne pas apparaître dans le classement mondial. '),
+    );
+    const link = element('a', 'button button--ghost button--small', 'Modifier dans les paramètres');
+    link.href = '/settings';
+    text.append(link);
+    meElement.append(text);
     return;
   }
 
@@ -100,8 +115,152 @@ function renderMe(me, loggedIn) {
   meElement.append(label, rank, identity, stats, link);
 }
 
-async function load(term = '') {
-  clearFormMessage(message);
+function signatureOf(data) {
+  return JSON.stringify({
+    total: data.total,
+    query: data.query,
+    players: data.players.map((player) => [
+      player.id,
+      player.rank,
+      player.elo,
+      player.wins,
+      player.draws,
+      player.losses,
+      player.winRate
+    ]),
+    me: data.me
+      ? [data.me.id, data.me.rank, data.me.elo, data.me.wins, data.me.draws, data.me.losses]
+      : null
+  });
+}
+
+function snapshotRows() {
+  const snapshot = new Map();
+
+  for (const row of list.querySelectorAll('.leaderboard-row')) {
+    const playerId = row.dataset.playerId;
+    if (!playerId) continue;
+
+    const rankText = row.querySelector('.leaderboard-rank')?.textContent ?? '';
+    snapshot.set(playerId, {
+      rect: row.getBoundingClientRect(),
+      rank: Number(rankText.replace('#', ''))
+    });
+  }
+
+  return snapshot;
+}
+
+function finishMove(row) {
+  row.classList.remove('is-moving');
+  row.style.removeProperty('transform');
+  row.style.removeProperty('transition');
+  row.style.removeProperty('z-index');
+}
+
+function animateReorder(snapshot) {
+  for (const row of list.querySelectorAll('.leaderboard-row')) {
+    const playerId = row.dataset.playerId;
+    const before = playerId ? snapshot.get(playerId) : null;
+    if (!before) continue;
+
+    const after = row.getBoundingClientRect();
+    const deltaX = before.rect.left - after.left;
+    const deltaY = before.rect.top - after.top;
+    if (Math.abs(deltaX) < 1 && Math.abs(deltaY) < 1) continue;
+
+    const newRank = Number(
+      (row.querySelector('.leaderboard-rank')?.textContent ?? '').replace('#', '')
+    );
+    const gained = before.rank - newRank;
+
+    row.classList.add('is-moving');
+    row.style.transition = 'none';
+    row.style.transform = `translate(${deltaX}px, ${deltaY}px)`;
+    row.style.zIndex = String(2 + Math.min(4, Math.max(0, gained)));
+
+    void row.offsetHeight;
+
+    row.style.transition = '';
+    requestAnimationFrame(() => {
+      row.style.transform = '';
+    });
+
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      row.removeEventListener('transitionend', onTransitionEnd);
+      finishMove(row);
+    };
+    const onTransitionEnd = (event) => {
+      if (event.target === row && event.propertyName === 'transform') finish();
+    };
+
+    row.addEventListener('transitionend', onTransitionEnd);
+    setTimeout(finish, 900);
+  }
+}
+
+function animateNumber(node, from, to) {
+  const duration = 900;
+  const start = performance.now();
+  const difference = to - from;
+
+  const tick = (now) => {
+    const progress = Math.min(1, (now - start) / duration);
+    const eased = 1 - (1 - progress) ** 3;
+    node.textContent = String(Math.round(from + difference * eased));
+
+    if (progress < 1) {
+      requestAnimationFrame(tick);
+    } else {
+      node.textContent = String(to);
+    }
+  };
+
+  requestAnimationFrame(tick);
+}
+
+function animateCounters(previousPlayers) {
+  for (const row of list.querySelectorAll('.leaderboard-row')) {
+    const playerId = row.dataset.playerId;
+    const before = playerId ? previousPlayers.get(playerId) : null;
+    if (!before) continue;
+
+    const eloNode = row.querySelector('.leaderboard-elo');
+    if (!eloNode) continue;
+
+    const from = before.elo;
+    const to = Number(eloNode.textContent);
+    if (from === to) continue;
+
+    eloNode.classList.add('leaderboard-elo--changing');
+    eloNode.classList.add(to > from ? 'leaderboard-elo--up' : 'leaderboard-elo--down');
+    eloNode.dataset.delta = `${to > from ? '+' : ''}${to - from}`;
+
+    if (reduceMotion) {
+      eloNode.textContent = String(to);
+    } else {
+      eloNode.textContent = String(from);
+      animateNumber(eloNode, from, to);
+    }
+
+    setTimeout(() => {
+      eloNode.classList.remove(
+        'leaderboard-elo--changing',
+        'leaderboard-elo--up',
+        'leaderboard-elo--down'
+      );
+      delete eloNode.dataset.delta;
+    }, 1600);
+  }
+}
+
+async function load(term = currentTerm, { animate = false, background = false } = {}) {
+  const id = ++requestId;
+
+  if (!background) clearFormMessage(message);
 
   const params = new URLSearchParams();
   if (term) params.set('q', term);
@@ -109,7 +268,20 @@ async function load(term = '') {
 
   try {
     const data = await api(`/api/leaderboard${suffix}`);
+    if (id !== requestId) return false;
+
+    const signature = signatureOf(data);
+    if (signature === lastSignature && term === lastRenderedTerm) {
+      return false;
+    }
+
+    const snapshot = animate && !reduceMotion ? snapshotRows() : null;
+    const previousPlayers = animate ? lastPlayers : null;
+
     renderPlayers(data.players, currentUser?.id ?? null);
+    if (snapshot) animateReorder(snapshot);
+    if (previousPlayers) animateCounters(previousPlayers);
+
     renderMe(data.me, Boolean(currentUser));
     clearButton.hidden = !term;
 
@@ -118,9 +290,29 @@ async function load(term = '') {
     } else {
       totalElement.textContent = `${data.total} joueur${data.total > 1 ? 's' : ''}`;
     }
+
+    lastSignature = signature;
+    lastRenderedTerm = term;
+    lastPlayers = new Map(data.players.map((player) => [String(player.id), player]));
+    return true;
   } catch (error) {
-    setFormMessage(message, error.message, 'error');
+    if (id === requestId && !background) {
+      setFormMessage(message, error.message, 'error');
+    }
+    return false;
   }
+}
+
+function startPolling() {
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    void load(currentTerm, { animate: true, background: true });
+  }, REFRESH_MS);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    void load(currentTerm, { animate: true, background: true });
+  });
 }
 
 async function init() {
@@ -131,7 +323,8 @@ async function init() {
     currentUser = null;
   }
 
-  await load();
+  await load('', { animate: false });
+  startPolling();
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -142,12 +335,14 @@ async function init() {
       return;
     }
 
-    void load(term);
+    currentTerm = term;
+    void load(term, { animate: false });
   });
 
   clearButton.addEventListener('click', () => {
     queryInput.value = '';
-    void load();
+    currentTerm = '';
+    void load('', { animate: false });
   });
 }
 

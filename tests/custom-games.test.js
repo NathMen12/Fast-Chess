@@ -78,7 +78,7 @@ test('cree une salle invitee, la modifie et la rejoint', async (t) => {
   assert.equal(joined.data.game.status, 'active');
   assert.equal(joined.data.game.players.w.name, 'Anonymous Player');
   assert.equal(joined.data.game.players.b.name, 'Anonymous Player');
-  assert.deepEqual(joined.data.viewer, { color: 'w', isPlayer: true });
+  assert.deepEqual(joined.data.viewer, { color: 'w', isPlayer: true, canSpectate: false });
   assert.equal(joined.data.url, `/game/${joined.data.game.id}`);
 
   const creatorRoom = await request(server.baseUrl, `/api/custom-games/${code}`, {
@@ -113,7 +113,7 @@ test('cree une salle invitee, la modifie et la rejoint', async (t) => {
     jar: creatorJar
   });
   assert.equal(creatorGame.status, 200);
-  assert.deepEqual(creatorGame.data.viewer, { color: 'b', isPlayer: true });
+  assert.deepEqual(creatorGame.data.viewer, { color: 'b', isPlayer: true, canSpectate: false });
 
   const thirdGame = await request(server.baseUrl, `/api/games/${joined.data.game.id}`, {
     jar: thirdJar

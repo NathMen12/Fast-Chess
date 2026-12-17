@@ -3,7 +3,13 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import { createIdentityMiddleware, requirePageUser } from './auth/middleware.js';
+import {
+  createIdentityMiddleware,
+  redirectGroupOnly,
+  requirePageAdmin,
+  requirePageGlobalUser,
+  requirePageUser
+} from './auth/middleware.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createUsersRouter } from './routes/users.js';
 import { createGamesRouter } from './routes/games.js';
@@ -12,6 +18,10 @@ import { createInvitesRouter } from './routes/invites.js';
 import { createAccountRouter } from './routes/account.js';
 import { createLeaderboardRouter } from './routes/leaderboard.js';
 import { createPlayersRouter } from './routes/players.js';
+import { createAdminRouter } from './routes/admin.js';
+import { createMetaRouter } from './routes/meta.js';
+import { createGroupsRouter } from './routes/groups.js';
+import { createPuzzlesRouter } from './routes/puzzles.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(here, '..');
@@ -32,7 +42,14 @@ export function createApp({
   notifications,
   inviteService,
   accountService,
-  leaderboard
+  leaderboard,
+  admin,
+  groups,
+  groupService,
+  puzzleService,
+  puzzleGeneration,
+  puzzleGenerationPool,
+  botPool
 }) {
   if (!config) throw new Error('createApp: configuration manquante.');
   if (!logger) throw new Error('createApp: logger manquant.');
@@ -44,6 +61,10 @@ export function createApp({
   if (!inviteService) throw new Error("createApp: service d'invitations manquant.");
   if (!accountService) throw new Error('createApp: service de compte manquant.');
   if (!leaderboard) throw new Error('createApp: depot de classement manquant.');
+  if (!admin) throw new Error('createApp: depot administrateur manquant.');
+  if (!groups) throw new Error('createApp: depot groupes manquant.');
+  if (!groupService) throw new Error('createApp: service groupes manquant.');
+  if (!puzzleService) throw new Error('createApp: service de problemes manquant.');
 
   const app = express();
 
@@ -86,7 +107,38 @@ export function createApp({
       fallthrough: true,
       etag: true,
       index: false,
-      maxAge: config.isProduction ? '7d' : 0
+      maxAge: 0
+    })
+  );
+
+  app.get('/static/js/version.js', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(path.join(publicDir, 'js', 'version.js'));
+  });
+
+  app.use(
+    '/static/css',
+    express.static(path.join(publicDir, 'css'), {
+      fallthrough: true,
+      etag: true,
+      index: false,
+      maxAge: 0,
+      setHeaders(res) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    })
+  );
+
+  app.use(
+    '/static/js',
+    express.static(path.join(publicDir, 'js'), {
+      fallthrough: true,
+      etag: true,
+      index: false,
+      maxAge: 0,
+      setHeaders(res) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
     })
   );
 
@@ -126,7 +178,18 @@ export function createApp({
     res.json({
       status: 'ok',
       app: config.appName,
-      uptime: Math.round(process.uptime())
+      uptime: Math.round(process.uptime()),
+      onlineUsers: typeof presence.onlineCount === 'function' ? presence.onlineCount() : 0,
+      onlineSockets: typeof presence.socketCount === 'function' ? presence.socketCount() : 0,
+      bots: typeof botPool?.stats === 'function' ? botPool.stats() : null,
+      puzzleGeneration: puzzleGeneration
+        ? {
+            enabled: Boolean(config.puzzles?.generationEnabled),
+            running: Boolean(puzzleGeneration.running),
+            lastResult: puzzleGeneration.lastResult ?? null,
+            stats: typeof puzzleGenerationPool?.stats === 'function' ? puzzleGenerationPool.stats() : null
+          }
+        : null
     });
   });
 
@@ -143,12 +206,31 @@ export function createApp({
   );
   app.use('/api/invites', createInvitesRouter({ inviteService, logger }));
   app.use('/api/account', createAccountRouter({ config, users, logger, accountService }));
+  app.use('/api/puzzles', createPuzzlesRouter({ config, puzzleService, logger }));
   app.use('/api/leaderboard', createLeaderboardRouter({ leaderboard }));
   app.use('/api/players', createPlayersRouter({ users, leaderboard }));
+  app.use('/api/meta', createMetaRouter());
+  app.use(
+    '/api/groups',
+    createGroupsRouter({
+      config,
+      users,
+      groups,
+      presence,
+      groupService,
+      gameService,
+      puzzleService,
+      logger
+    })
+  );
+  app.use(
+    '/api/admin',
+    createAdminRouter({ admin, presence, accountService, logger })
+  );
 
   app.get('/login', (req, res) => {
     if (req.user) {
-      res.redirect('/');
+      res.redirect(req.user.isGroupOnly ? '/groups' : '/');
       return;
     }
     res.sendFile(page('login.html'));
@@ -156,48 +238,119 @@ export function createApp({
 
   app.get('/register', (req, res) => {
     if (req.user) {
-      res.redirect('/');
+      res.redirect(req.user.isGroupOnly ? '/groups' : '/');
       return;
     }
     res.sendFile(page('register.html'));
   });
 
-  app.get('/profile', requirePageUser, (req, res) => {
+  app.get('/profile', requirePageGlobalUser, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('profile.html'));
   });
 
-  app.get('/training', requirePageUser, (req, res) => {
+  app.get('/training', requirePageGlobalUser, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('training.html'));
   });
 
-  app.get('/training/bots', requirePageUser, (req, res) => {
+  app.get('/training/bots', requirePageGlobalUser, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('training-bots.html'));
   });
 
-  app.get('/training/human', requirePageUser, (req, res) => {
+  app.get('/training/human', requirePageGlobalUser, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('training-human.html'));
   });
 
-  app.get('/ranked', requirePageUser, (req, res) => {
+  app.get('/ranked', requirePageGlobalUser, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('ranked.html'));
   });
 
-  app.get('/friends', requirePageUser, (req, res) => {
+  app.get('/friends', requirePageGlobalUser, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('friends.html'));
   });
 
-  app.get('/settings', requirePageUser, (req, res) => {
+  app.get('/settings', requirePageGlobalUser, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('settings.html'));
   });
 
-  app.get('/leaderboard', (req, res) => {
+  app.get('/changelog', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('changelog.html'));
+  });
+
+  app.get('/groups', requirePageUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('groups.html'));
+  });
+
+  app.get('/groups/create', requirePageGlobalUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('group-create.html'));
+  });
+
+  app.get('/groups/join', requirePageGlobalUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('group-join.html'));
+  });
+
+  app.get('/groups/:id', requirePageUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('group.html'));
+  });
+
+  app.get('/groups/:id/games/create', requirePageUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('group-game-create.html'));
+  });
+
+  app.get('/groups/:id/:section', requirePageUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('group.html'));
+  });
+
+  app.get('/groups/:id/:section/:sub', requirePageUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('group.html'));
+  });
+
+  app.get('/admin', requirePageAdmin, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.sendFile(page('admin.html'));
+  });
+
+  app.get('/problems', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('problems.html'));
+  });
+
+  app.get('/problems/create', requirePageUser, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('problem-create.html'));
+  });
+
+  app.get('/problems/play', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('problem.html'));
+  });
+
+  app.get('/problems/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('problem.html'));
+  });
+
+  app.get('/p/:token', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('problem.html'));
+  });
+
+  app.get('/leaderboard', redirectGroupOnly, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('leaderboard.html'));
   });
@@ -206,17 +359,17 @@ export function createApp({
     res.redirect(302, '/leaderboard');
   });
 
-  app.get('/players/:handle', (req, res) => {
+  app.get('/players/:handle', redirectGroupOnly, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('player.html'));
   });
 
-  app.get('/custom', (req, res) => {
+  app.get('/custom', redirectGroupOnly, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('custom.html'));
   });
 
-  app.get('/room/:code', (req, res) => {
+  app.get('/room/:code', redirectGroupOnly, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('room.html'));
   });
@@ -226,7 +379,16 @@ export function createApp({
     res.sendFile(page('game.html'));
   });
 
+  app.get('/replay/:id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(page('replay.html'));
+  });
+
   app.get('/', (req, res) => {
+    if (req.user?.isGroupOnly) {
+      res.redirect(302, '/groups');
+      return;
+    }
     res.sendFile(page('index.html'));
   });
 

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Groupe - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/groups.css">
+  <link rel="stylesheet" href="/static/css/group.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <a class="back-link" href="/groups">Retour aux groupes</a>
+      <header class="card group-header" id="group-header" aria-busy="true"></header>
+
+      <div class="group-layout">
+        <nav class="group-tabs" aria-label="Sections du groupe" id="group-tabs">
+          <a class="group-tab" data-section="dashboard" href="#">Tableau de bord</a>
+          <a class="group-tab" data-section="games" href="#">Parties en cours</a>
+          <a class="group-tab" data-section="waiting" href="#">Parties en attente</a>
+          <a class="group-tab" data-section="leaderboard" href="#">Classement</a>
+          <a class="group-tab" data-section="members" href="#">Membres</a>
+          <a class="group-tab" data-section="puzzles" href="#">Problèmes</a>
+          <a class="group-tab" data-section="history" href="#">Historique</a>
+          <a class="group-tab" data-section="settings" id="settings-tab" href="#" hidden>
+            Paramètres
+          </a>
+          <a class="group-tab" data-section="access" id="access-tab" href="#" hidden>
+            Créer un accès
+          </a>
+        </nav>
+
+        <section class="group-content" id="group-content" aria-live="polite"></section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Groupes privés</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/ui.js"></script>
+  <script type="module" src="/static/js/group.js"></script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Problèmes - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/problems.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/problems" aria-current="page">Problèmes</a></li>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <header class="page-header">
+        <div>
+          <span class="hero__eyebrow">Problèmes tactiques</span>
+          <h1>Choisissez un niveau, enchaînez.</h1>
+          <p>
+            Pas de catalogue à parcourir : vous choisissez un niveau et les problèmes
+            s'enchaînent jusqu'à ce que vous décidiez d'arrêter.
+          </p>
+        </div>
+        <a class="button" href="/problems/create">Créer un problème</a>
+      </header>
+
+      <p id="problems-message" class="form-message" role="alert" tabindex="-1" hidden></p>
+
+      <section class="levels-panel" aria-labelledby="levels-title">
+        <div class="levels-panel__head">
+          <h2 id="levels-title">Niveaux</h2>
+          <p class="hint">
+            Les réussites débloquent automatiquement le problème suivant.
+            Vous pouvez aussi passer un problème à tout moment.
+          </p>
+        </div>
+
+        <div id="levels-list" class="levels-list" aria-live="polite">
+          <p class="hint">Chargement des niveaux...</p>
+        </div>
+      </section>
+
+      <section class="card daily-panel" aria-labelledby="daily-title">
+        <div class="daily-panel__head">
+          <div>
+            <span class="hero__eyebrow">Défi du jour</span>
+            <h2 id="daily-title">Série quotidienne</h2>
+            <p class="hint" id="daily-subtitle">Cinq problèmes, un par niveau.</p>
+          </div>
+          <span class="badge" id="daily-date">Aujourd'hui</span>
+        </div>
+        <div id="daily-list" class="daily-list" aria-live="polite">
+          <p class="hint">Chargement du défi...</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Problèmes tactiques</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/ui.js"></script>
+  <script type="module" src="/static/js/problems.js"></script>
+</body>
+</html>

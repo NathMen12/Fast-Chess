@@ -24,6 +24,13 @@ try {
 }
 
 const services = createServices({ config, db, logger });
+
+try {
+  await services.bootstrapAdmin();
+} catch (error) {
+  logger.fatal("Initialisation du compte administrateur impossible", error);
+}
+
 const app = createApp({
   config,
   logger,
@@ -34,7 +41,14 @@ const app = createApp({
   notifications: services.notifications,
   inviteService: services.inviteService,
   accountService: services.accountService,
-  leaderboard: services.leaderboard
+  leaderboard: services.leaderboard,
+  admin: services.admin,
+  groups: services.groups,
+  groupService: services.groupService,
+  puzzleService: services.puzzleService,
+  puzzleGeneration: services.puzzleGeneration,
+  puzzleGenerationPool: services.puzzleGenerationPool,
+  botPool: services.botPool
 });
 const server = http.createServer(app);
 const realtime = createRealtime({

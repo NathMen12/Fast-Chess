@@ -1,5 +1,6 @@
 import { io } from '/socket.io/socket.io.esm.min.js';
 import { api } from './api.js';
+import './version.js';
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -17,11 +18,17 @@ function renderGuest(slot) {
 }
 
 function renderUser(slot, user) {
-  const profile = element('a', 'account-link');
-  profile.href = '/profile';
+  const profile = element(user.isGroupOnly ? 'span' : 'a', 'account-link');
+  if (!user.isGroupOnly) profile.href = '/profile';
+  profile.append(element('span', 'account-name', user.displayName));
   profile.append(
-    element('span', 'account-name', user.displayName),
-    element('span', 'account-elo', `@${user.handle} · ${user.elo} ELO`)
+    element(
+      'span',
+      'account-elo',
+      user.isGroupOnly
+        ? 'Compte de groupe'
+        : `@${user.handle} · ${user.elo} ELO`
+    )
   );
 
   const logout = element('button', 'button button--ghost button--small', 'Déconnexion');
@@ -60,15 +67,19 @@ export async function initHeader() {
     const session = await api('/api/auth/me');
     if (session?.user) {
       renderUser(slot, session.user);
-      ensureNavLinks(true);
+      ensureNavLinks(
+        true,
+        Boolean(session.user.isAdmin),
+        Boolean(session.user.isGroupOnly)
+      );
       initSocial();
     } else {
       renderGuest(slot);
-      ensureNavLinks(false);
+      ensureNavLinks(false, false, false);
     }
   } catch {
     renderGuest(slot);
-    ensureNavLinks(false);
+    ensureNavLinks(false, false, false);
   }
 }
 
@@ -121,30 +132,75 @@ function initMobileMenu() {
   });
 }
 
-function ensureNavLinks(loggedIn) {
+function ensureNavLinks(loggedIn, isAdmin = false, isGroupOnly = false) {
   const list = document.querySelector('.site-nav__list');
   if (!list) return;
 
   const links = [
     {
+      className: 'nav-changelog',
+      href: '/changelog',
+      label: 'Changelog',
+      authOnly: false
+    },
+    {
+      className: 'nav-groups',
+      href: '/groups',
+      label: 'Groupes',
+      authOnly: true
+    },
+    {
+      className: 'nav-problems',
+      href: '/problems',
+      label: 'Problèmes',
+      authOnly: false
+    },
+    {
       className: 'nav-leaderboard',
       href: '/leaderboard',
       label: 'Classement',
-      authOnly: false
+      globalOnly: true
     },
-    { className: 'nav-friends', href: '/friends', label: 'Amis', authOnly: true },
+    {
+      className: 'nav-friends',
+      href: '/friends',
+      label: 'Amis',
+      globalOnly: true
+    },
     {
       className: 'nav-settings',
       href: '/settings',
       label: 'Paramètres',
-      authOnly: true
+      globalOnly: true
+    },
+    {
+      className: 'nav-admin',
+      href: '/admin',
+      label: 'Admin',
+      adminOnly: true
     }
   ];
 
   for (const definition of links) {
-    const existing = list.querySelector(`.${definition.className}`);
+    const byClass = list.querySelector(`.${definition.className}`);
+    const byHref = [...list.querySelectorAll('a')].find(
+      (link) => link.getAttribute('href') === definition.href
+    );
+    const existing = byClass ?? byHref?.closest('li') ?? null;
+    if (existing && !existing.classList.contains(definition.className)) {
+      existing.classList.add(definition.className);
+    }
+    let allowed = true;
 
-    if (definition.authOnly && !loggedIn) {
+    if (definition.adminOnly) {
+      allowed = loggedIn && isAdmin;
+    } else if (definition.globalOnly) {
+      allowed = loggedIn && !isGroupOnly;
+    } else if (definition.authOnly) {
+      allowed = loggedIn;
+    }
+
+    if (!allowed) {
       existing?.remove();
       continue;
     }
@@ -232,6 +288,11 @@ function initSocial() {
   socialSocket.on('account:deleted', () => {
     showToast('Compte supprimé.', 'success');
     window.location.assign('/');
+  });
+
+  socialSocket.on('account:suspended', () => {
+    showToast('Ce compte a été suspendu.', 'error');
+    window.location.assign('/login');
   });
 
   socialSocket.on('invite:resolved', (payload) => {

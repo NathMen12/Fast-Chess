@@ -171,6 +171,15 @@ export function createBotPool({ size = 2, logger, taskTimeoutMs = 5000 } = {}) {
   return {
     run,
     close,
+    stats() {
+      return {
+        size: workers.length,
+        poolSize,
+        queueLength: queue.length,
+        active: [...tasks.values()].filter((task) => task.state).length,
+        pending: tasks.size
+      };
+    },
     get size() {
       return workers.length;
     }

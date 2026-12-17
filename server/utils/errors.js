@@ -38,8 +38,8 @@ export class ForbiddenError extends AppError {
 }
 
 export class ConflictError extends AppError {
-  constructor(message = "Conflit avec l'état actuel.") {
-    super(message, { status: 409, code: 'conflict' });
+  constructor(message = "Conflit avec l'état actuel.", { code = 'conflict', details } = {}) {
+    super(message, { status: 409, code, details });
     this.name = 'ConflictError';
   }
 }

@@ -85,6 +85,60 @@ function scanContent(relative, content, problems) {
       problems.push(`${relative}:${lineNumber} ecriture console directe detectee`);
     }
   }
+
+  if (relative.endsWith('.css')) {
+    scanCss(relative, lines, problems);
+  }
+}
+
+function scanCss(relative, lines, problems) {
+  let depth = 0;
+  let inComment = false;
+
+  for (let index = 0; index < lines.length; index += 1) {
+    let line = lines[index];
+    const lineNumber = index + 1;
+
+    while (line.includes('/*') || inComment) {
+      if (inComment) {
+        const end = line.indexOf('*/');
+        if (end === -1) {
+          line = '';
+          break;
+        }
+        line = line.slice(end + 2);
+        inComment = false;
+        continue;
+      }
+
+      const start = line.indexOf('/*');
+      const end = line.indexOf('*/', start + 2);
+      if (end === -1) {
+        line = line.slice(0, start);
+        inComment = true;
+        break;
+      }
+      line = line.slice(0, start) + line.slice(end + 2);
+    }
+
+    const trimmed = line.trim();
+    if (depth === 0 && /^[a-z-]+\s*:[^;{}]+;$/i.test(trimmed)) {
+      problems.push(`${relative}:${lineNumber} declaration CSS hors bloc`);
+    }
+
+    const opens = (line.match(/\{/g) ?? []).length;
+    const closes = (line.match(/\}/g) ?? []).length;
+    depth += opens - closes;
+
+    if (depth < 0) {
+      problems.push(`${relative}:${lineNumber} accolades CSS desequilibrees`);
+      depth = 0;
+    }
+  }
+
+  if (depth !== 0) {
+    problems.push(`${relative} accolades CSS non fermees`);
+  }
 }
 
 async function auditAssets(problems) {

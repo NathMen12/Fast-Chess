@@ -42,6 +42,12 @@ function readEnum(env, key, allowed, fallback, issues) {
   return value;
 }
 
+function readBoolean(env, key, fallback) {
+  const raw = readString(env, key, '');
+  if (raw === '') return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(raw.toLowerCase());
+}
+
 export function loadConfig(env = process.env) {
   const issues = [];
   const nodeEnv = readEnum(env, 'NODE_ENV', ['development', 'test', 'production'], 'development', issues);
@@ -62,6 +68,45 @@ export function loadConfig(env = process.env) {
   const botMoveDelayMs = readInteger(env, 'BOT_MOVE_DELAY_MS', 450, { min: 0, max: 5000 }, issues);
   const botMaxThinkMs = readInteger(env, 'BOT_MAX_THINK_MS', 900, { min: 100, max: 10000 }, issues);
   const displayNameCooldownDays = readInteger(env, 'DISPLAY_NAME_COOLDOWN_DAYS', 30, { min: 1, max: 365 }, issues);
+  const puzzleGenerationEnabled = readBoolean(env, 'PUZZLE_GENERATION_ENABLED', nodeEnv !== 'test');
+  const puzzleReservePerLevel = readInteger(env, 'PUZZLE_RESERVE_PER_LEVEL', 1000, { min: 0, max: 1000 }, issues);
+  const puzzleGenerationIntervalMs = readInteger(env, 'PUZZLE_GENERATION_INTERVAL_MS', 45000, { min: 5000, max: 3600000 }, issues);
+  const puzzleGenerationBatchSize = readInteger(env, 'PUZZLE_GENERATION_BATCH_SIZE', 10, { min: 1, max: 100 }, issues);
+  const puzzleGenerationAttempts = readInteger(env, 'PUZZLE_GENERATION_ATTEMPTS', 400, { min: 10, max: 10000 }, issues);
+  const puzzleGenerationTimeoutMs = readInteger(env, 'PUZZLE_GENERATION_TIMEOUT_MS', 8000, { min: 500, max: 60000 }, issues);
+
+  const adminHandleInput = readString(env, 'ADMIN_HANDLE', '');
+  const adminPassword = readString(env, 'ADMIN_PASSWORD', '');
+  const adminDisplayName = readString(env, 'ADMIN_DISPLAY_NAME', 'Administrateur');
+  const adminHandle = adminHandleInput.replace(/^@/, '').toLowerCase();
+
+  if (adminHandleInput && !adminPassword) {
+    issues.push('ADMIN_PASSWORD est obligatoire lorsque ADMIN_HANDLE est defini.');
+  }
+  if (!adminHandleInput && adminPassword) {
+    issues.push('ADMIN_HANDLE est obligatoire lorsque ADMIN_PASSWORD est defini.');
+  }
+  if (adminHandleInput && !adminHandle) {
+    issues.push('ADMIN_HANDLE doit contenir au moins un caractere apres le @.');
+  }
+  if (adminHandle && !/^[a-z0-9_-]{3,20}$/.test(adminHandle)) {
+    issues.push('ADMIN_HANDLE doit contenir entre 3 et 20 caracteres: lettres minuscules, chiffres, tiret ou underscore.');
+  }
+  if (adminPassword && (adminPassword.length < 8 || Buffer.byteLength(adminPassword, 'utf8') > 72)) {
+    issues.push('ADMIN_PASSWORD doit contenir entre 8 et 72 octets.');
+  }
+  if (adminHandle && adminDisplayName && [...adminDisplayName].length > 30) {
+    issues.push('ADMIN_DISPLAY_NAME ne doit pas depasser 30 caracteres.');
+  }
+
+  const admin =
+    adminHandle && adminPassword
+      ? Object.freeze({
+          handle: adminHandle,
+          password: adminPassword,
+          displayName: adminDisplayName || adminHandle
+        })
+      : null;
 
   const jwtSecret = readString(env, 'JWT_SECRET', '');
   if (jwtSecret.length < 32) {
@@ -106,7 +151,16 @@ export function loadConfig(env = process.env) {
       moveDelayMs: botMoveDelayMs,
       maxThinkMs: botMaxThinkMs
     }),
+    puzzles: Object.freeze({
+      generationEnabled: puzzleGenerationEnabled,
+      reservePerLevel: puzzleReservePerLevel,
+      generationIntervalMs: puzzleGenerationIntervalMs,
+      generationBatchSize: puzzleGenerationBatchSize,
+      generationAttempts: puzzleGenerationAttempts,
+      generationTimeoutMs: puzzleGenerationTimeoutMs
+    }),
     displayNameCooldownDays,
+    admin,
     cookieSecure: isProduction,
     trustProxy: isProduction ? 1 : false,
     staticMaxAge: isProduction ? '1h' : 0

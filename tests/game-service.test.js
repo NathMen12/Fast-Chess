@@ -62,7 +62,8 @@ test('cree une partie contre un bot et joue un echange', async (t) => {
   assert.equal(game.bot.level, 1);
   assert.deepEqual(service.getGameForIdentity(game.id, { userId: alice.id }).viewer, {
     color: 'w',
-    isPlayer: true
+    isPlayer: true,
+    canSpectate: false
   });
 
   const afterHuman = service.applyMove({

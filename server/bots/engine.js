@@ -405,3 +405,5 @@ export const BOT_ENGINE_CONSTANTS = Object.freeze({
   MATE_SCORE,
   LEVEL_SETTINGS
 });
+
+export { PIECE_VALUES };

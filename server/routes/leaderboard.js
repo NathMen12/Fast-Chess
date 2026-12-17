@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { ForbiddenError } from '../utils/errors.js';
 
 export function createLeaderboardRouter({ leaderboard }) {
   const router = Router();
@@ -9,6 +10,10 @@ export function createLeaderboardRouter({ leaderboard }) {
   });
 
   router.get('/', (req, res) => {
+    if (req.user?.isGroupOnly) {
+      throw new ForbiddenError('Ce compte est limite a son groupe.');
+    }
+
     const rawQuery = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const query = rawQuery.slice(0, 30);
     const searching = query.length >= 2;

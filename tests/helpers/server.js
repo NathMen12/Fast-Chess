@@ -18,6 +18,7 @@ export async function startTestServer(overrides = {}) {
   const logger = silentLogger();
   const db = openDatabase({ config, logger });
   const services = createServices({ config, db, logger });
+  await services.bootstrapAdmin();
   const app = createApp({
     config,
     logger,
@@ -28,7 +29,14 @@ export async function startTestServer(overrides = {}) {
     notifications: services.notifications,
     inviteService: services.inviteService,
     accountService: services.accountService,
-    leaderboard: services.leaderboard
+    leaderboard: services.leaderboard,
+    admin: services.admin,
+    groups: services.groups,
+    groupService: services.groupService,
+    puzzleService: services.puzzleService,
+    puzzleGeneration: services.puzzleGeneration,
+    puzzleGenerationPool: services.puzzleGenerationPool,
+    botPool: services.botPool
   });
 
   const httpServer = http.createServer(app);
@@ -61,8 +69,16 @@ export async function startTestServer(overrides = {}) {
     gameService: services.gameService,
     matchmaking: services.matchmaking,
     inviteService: services.inviteService,
-    accountService: services.accountService,
+accountService: services.accountService,
     leaderboard: services.leaderboard,
+    admin: services.admin,
+    groups: services.groups,
+    groupService: services.groupService,
+    puzzles: services.puzzles,
+    puzzleService: services.puzzleService,
+    puzzleGeneration: services.puzzleGeneration,
+    puzzleGenerationPool: services.puzzleGenerationPool,
+    botPool: services.botPool,
     io: realtime.io,
     httpServer,
     async close() {

@@ -70,16 +70,9 @@ let connected = false;
 let resultShown = false;
 let currentOrientation = 'w';
 let clockSyncAt = 0;
-let cursorAnimation = null;
-let cursorState = {
-  x: 0,
-  y: 0,
-  targetX: 0,
-  targetY: 0,
-  visible: false,
-  label: '',
-  color: null,
-  initialized: false
+const cursorStates = {
+  w: { x: 0, y: 0, targetX: 0, targetY: 0, visible: false, label: '', initialized: false, animation: null },
+  b: { x: 0, y: 0, targetX: 0, targetY: 0, visible: false, label: '', initialized: false, animation: null }
 };
 
 function element(tag, className, text) {
@@ -254,6 +247,17 @@ function updateClockDisplay() {
 }
 
 function renderPlayers() {
+  if (!viewer.isPlayer) {
+    rootElement.classList.add('game-layout--spectator');
+    opponentStrip.setAttribute('aria-label', 'Joueur Blancs');
+    selfStrip.setAttribute('aria-label', 'Joueur Noirs');
+    renderPlayerStrip(opponentStrip, game.players.w, false, 'w');
+    renderPlayerStrip(selfStrip, game.players.b, false, 'b');
+    updateClockDisplay();
+    return;
+  }
+
+  rootElement.classList.remove('game-layout--spectator');
   const opponentColor = viewer.color === 'b' ? 'w' : 'b';
   const selfColor = viewer.color === 'b' ? 'b' : 'w';
   const opponent = game.players[opponentColor];
@@ -266,54 +270,76 @@ function renderPlayers() {
   }
 }
 
-function hideOpponentCursor() {
-  if (cursorAnimation) {
-    cancelAnimationFrame(cursorAnimation);
-    cursorAnimation = null;
-  }
-  cursorState.visible = false;
-  cursorState.initialized = false;
-  board?.setOpponentCursor({ visible: false });
+function canonicalToVisual(x, y, orientation) {
+  if (orientation === 'b') return { x: 1 - x, y: 1 - y };
+  if (orientation === 'left') return { x: 1 - y, y: x };
+  return { x, y };
 }
 
-function stepOpponentCursor() {
-  if (!board) {
-    cursorAnimation = null;
+function visualToCanonical(x, y, orientation) {
+  if (orientation === 'b') return { x: 1 - x, y: 1 - y };
+  if (orientation === 'left') return { x: y, y: 1 - x };
+  return { x, y };
+}
+
+function hideCursor(color) {
+  const state = cursorStates[color];
+  if (!state) return;
+  state.visible = false;
+  state.initialized = false;
+  if (state.animation) {
+    cancelAnimationFrame(state.animation);
+    state.animation = null;
+  }
+  board?.setOpponentCursor({ visible: false, color });
+}
+
+function hideOpponentCursor() {
+  hideCursor('w');
+  hideCursor('b');
+}
+
+function stepCursor(color) {
+  const state = cursorStates[color];
+  if (!board || !state) {
+    state.animation = null;
     return;
   }
 
-  if (!cursorState.initialized) {
-    cursorState.x = cursorState.targetX;
-    cursorState.y = cursorState.targetY;
-    cursorState.initialized = true;
+  if (!state.initialized) {
+    state.x = state.targetX;
+    state.y = state.targetY;
+    state.initialized = true;
   } else {
-    cursorState.x += (cursorState.targetX - cursorState.x) * 0.24;
-    cursorState.y += (cursorState.targetY - cursorState.y) * 0.24;
+    state.x += (state.targetX - state.x) * 0.24;
+    state.y += (state.targetY - state.y) * 0.24;
   }
 
   const distance =
-    Math.abs(cursorState.targetX - cursorState.x) +
-    Math.abs(cursorState.targetY - cursorState.y);
+    Math.abs(state.targetX - state.x) + Math.abs(state.targetY - state.y);
 
   board.setOpponentCursor({
-    x: cursorState.x,
-    y: cursorState.y,
-    visible: cursorState.visible,
-    label: cursorState.label,
-    color: cursorState.color
+    x: state.x,
+    y: state.y,
+    visible: state.visible,
+    label: state.label,
+    color
   });
 
-  if (cursorState.visible && distance > 0.002) {
-    cursorAnimation = requestAnimationFrame(stepOpponentCursor);
+  if (state.visible && distance > 0.002) {
+    state.animation = requestAnimationFrame(() => stepCursor(color));
   } else {
-    cursorAnimation = null;
+    state.animation = null;
   }
 }
 
 function receiveCursor(payload) {
-  if (!payload || payload.color === viewer.color) return;
+  if (!payload || !['w', 'b'].includes(payload.color)) return;
+  if (!viewer.canSpectate) return;
+  if (payload.color === viewer.color) return;
+
   if (!payload.visible) {
-    hideOpponentCursor();
+    hideCursor(payload.color);
     return;
   }
   if (!game || game.status !== 'active') return;
@@ -322,17 +348,18 @@ function receiveCursor(payload) {
   const y = Math.min(1, Math.max(0, Number(payload.y)));
   if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
-  const visualX = viewer.color === 'b' ? 1 - x : x;
-  const visualY = viewer.color === 'b' ? 1 - y : y;
+  const visual = canonicalToVisual(x, y, currentOrientation);
+  const state = cursorStates[payload.color];
 
-  if (!cursorState.visible) cursorState.initialized = false;
-  cursorState.targetX = visualX;
-  cursorState.targetY = visualY;
-  cursorState.visible = true;
-  cursorState.label = typeof payload.label === 'string' ? payload.label : '';
-  cursorState.color = payload.color === 'b' ? 'b' : 'w';
+  if (!state.visible) state.initialized = false;
+  state.targetX = visual.x;
+  state.targetY = visual.y;
+  state.visible = true;
+  state.label = typeof payload.label === 'string' ? payload.label : '';
 
-  if (!cursorAnimation) cursorAnimation = requestAnimationFrame(stepOpponentCursor);
+  if (!state.animation) {
+    state.animation = requestAnimationFrame(() => stepCursor(payload.color));
+  }
 }
 
 function attachCursorSending() {
@@ -354,11 +381,8 @@ function attachCursorSending() {
     lastSent = now;
     const visualX = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
     const visualY = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-    send(
-      viewer.color === 'b' ? 1 - visualX : visualX,
-      viewer.color === 'b' ? 1 - visualY : visualY,
-      true
-    );
+    const canonical = visualToCanonical(visualX, visualY, currentOrientation);
+    send(canonical.x, canonical.y, true);
   });
 
   host.addEventListener('pointerleave', () => {
@@ -367,23 +391,37 @@ function attachCursorSending() {
 }
 
 function renderMeta() {
-  modeElement.textContent = MODE_LABELS[game.mode] ?? 'Partie';
-  titleElement.textContent = game.mode === 'bot' ? "Partie d'entraînement" : 'Partie';
+    modeElement.textContent = viewer.isPlayer
+      ? MODE_LABELS[game.mode] ?? 'Partie'
+      : 'Spectateur';
+    titleElement.textContent = viewer.isPlayer
+      ? game.mode === 'bot'
+        ? "Partie d'entraînement"
+        : 'Partie'
+      : game.groupId
+        ? 'Partie de groupe'
+        : 'Partie';
 
   if (game.bot) {
     subtitleElement.textContent = `${game.bot.name} · ${STYLE_LABELS[game.bot.style] ?? game.bot.style} · Niveau ${game.bot.level}`;
     botInfoSection.hidden = false;
     botDescriptionElement.textContent = game.bot.description;
   } else {
-    subtitleElement.textContent = game.roomCode
-      ? `Partie privée ${game.roomCode}`
-      : 'Partie en cours.';
+    subtitleElement.textContent = viewer.isPlayer
+      ? game.roomCode
+        ? `Partie privée ${game.roomCode}`
+        : 'Partie en cours.'
+      : game.groupId
+        ? 'Vous regardez cette partie en spectateur.'
+        : 'Partie en cours.';
     botInfoSection.hidden = true;
     botDescriptionElement.textContent = '';
   }
 
   const opponentColor = viewer.color === 'b' ? 'w' : 'b';
-  const opponentName = game.players[opponentColor]?.name ?? 'Adversaire';
+  const opponentName = viewer.isPlayer
+    ? game.players[opponentColor]?.name ?? 'Adversaire'
+    : 'Blancs contre Noirs';
   document.title = `${opponentName} - Fast Chess`;
 }
 
@@ -396,6 +434,7 @@ function resultHeadline(gameState) {
 
 function resultEyebrowText(gameState) {
   if (gameState.result === '1/2-1/2') return 'Nulle';
+  if (!viewer.isPlayer) return 'Résultat';
   if (gameState.winner && gameState.winner === viewer.color) return 'Victoire';
   if (gameState.winner) return 'Défaite';
   return 'Partie terminée';
@@ -414,7 +453,17 @@ function renderStatus() {
   }
 
   if (game.status === 'paused' || game.status === 'waiting' || game.status === 'starting') {
-    statusElement.textContent = 'Partie en pause. Reconnectez-vous pour reprendre.';
+    statusElement.textContent = viewer.isPlayer
+      ? 'Partie en pause. Reconnectez-vous pour reprendre.'
+      : 'La partie est en pause.';
+    return;
+  }
+
+  if (!viewer.isPlayer) {
+    statusElement.textContent =
+      game.status === 'active' && !game.playing
+        ? 'En attente des joueurs.'
+        : 'Vous regardez cette partie en spectateur.';
     return;
   }
 
@@ -528,6 +577,8 @@ async function maybeShowIntro() {
     // Le stockage de session peut-être indisponible.
   }
 
+  if (!viewer.isPlayer) return;
+
   const shouldShow =
     !alreadySeen &&
     game.history.length === 0 &&
@@ -548,14 +599,20 @@ function showResult() {
   resultTitle.textContent = resultHeadline(game);
   resultReason.textContent = reasonLabel(game);
 
-  if (game.elo?.applied && viewer.color) {
+if (game.elo?.applied && viewer.color) {
     const prefix = viewer.color === 'w' ? 'white' : 'black';
     const delta = game.elo[`${prefix}Delta`];
     const before = game.elo[`${prefix}Before`];
     const after = game.elo[`${prefix}After`];
-    resultElo.textContent = `Classement : ${delta >= 0 ? '+' : ''}${delta} ELO (${before} à ${after})`;
+    resultElo.textContent = `${game.elo.scope === 'group' ? 'ELO groupe' : 'Classement'} : ${delta >= 0 ? '+' : ''}${delta} ELO (${before} → ${after})`;
     resultElo.classList.toggle('is-positive', delta > 0);
     resultElo.classList.toggle('is-negative', delta < 0);
+    resultElo.hidden = false;
+  } else if (game.elo?.applied && game.elo.scope === 'group' && !viewer.isPlayer) {
+    const whiteDelta = game.elo.whiteDelta ?? 0;
+    const blackDelta = game.elo.blackDelta ?? 0;
+    resultElo.textContent = `ELO groupe : ${whiteDelta >= 0 ? '+' : ''}${whiteDelta} / ${blackDelta >= 0 ? '+' : ''}${blackDelta}`;
+    resultElo.classList.remove('is-positive', 'is-negative');
     resultElo.hidden = false;
   } else {
     resultElo.hidden = true;
@@ -563,6 +620,13 @@ function showResult() {
 
   resultOverlay.hidden = false;
   resultOverlay.setAttribute('aria-label', `${resultHeadline(game)}. ${reasonLabel(game)}`);
+
+  const again = document.getElementById('result-again');
+  if (again) {
+    again.href = game.groupId
+      ? `/groups/${game.groupId}?tab=history`
+      : '/training';
+  }
 }
 
 function refreshBoardState() {
@@ -572,8 +636,10 @@ function refreshBoardState() {
     game.playing &&
     viewer.color &&
     game.turn === viewer.color;
-  board.setInteractive(Boolean(connected && myTurn && !resultShown));
-  resignButton.disabled = game.status !== 'active';
+  board.setInteractive(
+    Boolean(connected && viewer.isPlayer && myTurn && !resultShown)
+  );
+  resignButton.disabled = !viewer.isPlayer || game.status !== 'active';
 }
 
 function renderAll() {
@@ -587,6 +653,7 @@ function renderAll() {
 function applyGameState(nextGame, { animate = false, nextViewer = null } = {}) {
   if (!nextGame) return;
 
+  if (board) board.setOrientation(currentOrientation);
   if (nextViewer) viewer = nextViewer;
 
   const previous = game;
@@ -640,6 +707,7 @@ function applyGameState(nextGame, { animate = false, nextViewer = null } = {}) {
 function initBoard() {
   board = new Board(document.getElementById('board'), {
     orientation: currentOrientation,
+    interactive: Boolean(viewer.isPlayer && viewer.color),
     getLegalMoves: (square) => {
       if (!game || game.status !== 'active' || !connected) return [];
       if (!viewer.color || game.turn !== viewer.color) return [];
@@ -784,21 +852,23 @@ async function boot() {
   }
 
   try {
-    const data = await api(`/api/games/${gameId}`);
+const data = await api(`/api/games/${gameId}`);
     viewer = data.viewer;
     game = null;
 
-    if (!viewer?.isPlayer || !viewer.color) {
-      showLoadError("Vous ne participez pas à cette partie.");
+    const canPlay = Boolean(viewer?.isPlayer && viewer.color);
+    const canWatch = Boolean(viewer?.canSpectate);
+    if (!canPlay && !canWatch) {
+      showLoadError('Vous ne participez pas à cette partie.');
       return;
     }
 
-    currentOrientation = viewer.color === 'b' ? 'b' : 'w';
+    currentOrientation = canPlay ? (viewer.color === 'b' ? 'b' : 'w') : 'left';
     hideLoading();
     initBoard();
-    attachCursorSending();
+    if (canPlay) attachCursorSending();
     applyGameState(data.game, { animate: false });
-    await maybeShowIntro();
+    if (canPlay) await maybeShowIntro();
     connectSocket();
   } catch (error) {
     if (error.status === 401) {

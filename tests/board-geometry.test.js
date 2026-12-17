@@ -17,10 +17,14 @@ test('convertit les cases dans les deux orientations', () => {
   assert.deepEqual(squareToCoords('h8', 'w'), { x: 7, y: 0 });
   assert.deepEqual(squareToCoords('a1', 'b'), { x: 7, y: 0 });
   assert.deepEqual(squareToCoords('h8', 'b'), { x: 0, y: 7 });
+  assert.deepEqual(squareToCoords('a1', 'left'), { x: 0, y: 0 });
+  assert.deepEqual(squareToCoords('h1', 'left'), { x: 0, y: 7 });
+  assert.deepEqual(squareToCoords('a8', 'left'), { x: 7, y: 0 });
+  assert.deepEqual(squareToCoords('h8', 'left'), { x: 7, y: 7 });
 });
 
 test('la conversion aller-retour couvre les 64 cases', () => {
-  for (const orientation of ['w', 'b']) {
+  for (const orientation of ['w', 'b', 'left']) {
     for (const file of FILES) {
       for (const rank of RANKS) {
         const square = `${file}${rank}`;
@@ -51,7 +55,7 @@ test('associe chaque piece a un fichier existant', () => {
 
   for (const color of ['w', 'b']) {
     for (const [type, name] of Object.entries(expected)) {
-      assert.equal(pieceAsset(color, type), `/assets/${color}_${name}.png`);
+      assert.equal(pieceAsset(color, type), `/assets/${color}_${name}.png?v=2`);
     }
   }
 

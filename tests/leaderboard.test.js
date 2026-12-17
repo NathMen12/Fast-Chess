@@ -154,3 +154,44 @@ test('expose le profil public et les dernieres parties classees', async (t) => {
   const leaderboardPage = await request(server.baseUrl, '/leaderboard');
   assert.equal(leaderboardPage.status, 200);
 });
+
+test('un joueur masque disparait du classement mondial mais garde son profil public', async (t) => {
+  const server = await setup(t);
+  const alice = await register(server, 'Alice');
+  const bob = await register(server, 'Bob');
+  const carol = await register(server, 'Carol');
+
+  setElo(server, alice.user.id, 1500);
+  setElo(server, bob.user.id, 1300);
+  setElo(server, carol.user.id, 1800);
+
+  const hidden = await request(server.baseUrl, '/api/account/leaderboard-visibility', {
+    method: 'PATCH',
+    jar: alice.jar,
+    body: { hidden: true }
+  });
+  assert.equal(hidden.status, 200);
+  assert.equal(hidden.data.user.leaderboardHidden, true);
+
+  const publicList = await request(server.baseUrl, '/api/leaderboard');
+  assert.equal(publicList.status, 200);
+  assert.equal(publicList.data.total, 2);
+  assert.deepEqual(
+    publicList.data.players.map((player) => [player.rank, player.handle]),
+    [
+      [1, 'carol'],
+      [2, 'bob']
+    ]
+  );
+
+  const withMe = await request(server.baseUrl, '/api/leaderboard', { jar: alice.jar });
+  assert.equal(withMe.data.me, null);
+
+  const search = await request(server.baseUrl, '/api/leaderboard?q=ali');
+  assert.equal(search.data.players.length, 0);
+
+  const profile = await request(server.baseUrl, '/api/players/alice');
+  assert.equal(profile.status, 200);
+  assert.equal(profile.data.player.leaderboardHidden, true);
+  assert.equal(profile.data.player.rank, null);
+});

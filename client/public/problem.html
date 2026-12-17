@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Problème - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/board.css">
+  <link rel="stylesheet" href="/static/css/problems.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/problems" aria-current="page">Problèmes</a>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <a class="back-link" href="/problems">Retour aux problèmes</a>
+
+      <div id="problem-session-bar" class="problem-session-bar" hidden>
+        <span id="problem-session-label">Série</span>
+        <span id="problem-session-stats">0 réussite · 0 échec</span>
+        <button class="button button--ghost button--small" type="button" id="problem-quit-session">Quitter la série</button>
+      </div>
+
+      <div id="problem-loading" class="card problem-card" role="status">Chargement du problème...</div>
+
+      <div id="problem-error" class="card problem-card" role="alert" hidden>
+        <h1>Problème indisponible</h1>
+        <p id="problem-error-text">Ce problème est introuvable.</p>
+        <p><a class="button" href="/problems">Voir les problèmes</a></p>
+      </div>
+
+      <div id="problem-root" class="problem-layout" hidden>
+        <section class="problem-board-column" aria-label="Échiquier du problème">
+          <div id="problem-board"></div>
+        </section>
+
+        <aside class="card problem-side" aria-label="Informations du problème">
+          <div class="problem-side__head">
+            <span class="badge" id="problem-level">Niveau</span>
+            <h1 id="problem-title">Problème</h1>
+            <p id="problem-theme" class="hint"></p>
+          </div>
+
+          <div class="problem-meta">
+            <span id="problem-objective" class="problem-objective" hidden></span>
+            <span id="problem-turn">Trait aux blancs</span>
+            <span id="problem-status-label">À vous de jouer</span>
+          </div>
+
+          <p id="problem-message" class="form-message" role="alert" tabindex="-1" hidden></p>
+
+          <div class="problem-actions">
+            <button class="button" type="button" id="problem-retry">Réessayer</button>
+            <button class="button button--ghost" type="button" id="problem-next-button" hidden>Problème suivant</button>
+            <button class="button button--ghost" type="button" id="problem-skip-button">Passer</button>
+            <button class="button button--ghost" type="button" id="problem-reveal-button" hidden>Voir la solution</button>
+            <button class="button button--ghost" type="button" id="problem-abandon-button" hidden>Abandonner</button>
+            <button class="button button--ghost" type="button" id="problem-copy-button" hidden>Copier le lien</button>
+            <a class="button button--ghost" href="/problems">Niveaux</a>
+          </div>
+
+          <p id="problem-next-note" class="hint" hidden>Problème suivant dans un instant…</p>
+
+          <section class="problem-section" aria-labelledby="problem-moves-title">
+            <h2 id="problem-moves-title">Coups joués</h2>
+            <ol class="problem-move-list" id="problem-move-list">
+              <li class="problem-move-list__empty">Aucun coup pour le moment.</li>
+            </ol>
+          </section>
+
+          <section class="problem-section" id="problem-summary-section" hidden aria-labelledby="problem-summary-title">
+            <h2 id="problem-summary-title">Suivi du problème</h2>
+            <p id="problem-summary-text" class="hint"></p>
+            <div id="problem-summary-list" class="problem-summary-list"></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Problèmes tactiques</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/ui.js"></script>
+  <script type="module" src="/static/js/problem.js"></script>
+</body>
+</html>

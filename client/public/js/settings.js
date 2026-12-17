@@ -14,6 +14,11 @@ const displayNameInput = document.getElementById('settings-display-name');
 const hint = document.getElementById('settings-display-name-hint');
 const message = document.getElementById('settings-display-name-message');
 const submit = document.getElementById('settings-display-name-submit');
+const leaderboardForm = document.getElementById('leaderboard-visibility-form');
+const leaderboardSelect = document.getElementById('settings-leaderboard-hidden');
+const leaderboardHint = document.getElementById('settings-leaderboard-hint');
+const leaderboardMessage = document.getElementById('settings-leaderboard-message');
+const leaderboardSubmit = document.getElementById('settings-leaderboard-submit');
 
 let currentAccount = null;
 
@@ -21,6 +26,10 @@ function applyAccount(account) {
   currentAccount = account;
   handleElement.textContent = `Identifiant : @${account.handle}`;
   displayNameInput.value = account.displayName;
+  leaderboardSelect.value = account.leaderboardHidden ? 'hidden' : 'visible';
+  leaderboardHint.textContent = account.leaderboardHidden
+    ? 'Votre compte est actuellement masqué dans le classement mondial.'
+    : 'Votre compte apparaît actuellement dans le classement mondial.';
 
   const nextChangeAt = account.nextDisplayNameChangeAt;
   const locked = Boolean(nextChangeAt);
@@ -73,6 +82,28 @@ form.addEventListener('submit', async (event) => {
     setFormMessage(message, error.message, 'error');
   } finally {
     setButtonBusy(submit, false);
+  }
+});
+
+leaderboardForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  clearFormMessage(leaderboardMessage);
+
+  if (!leaderboardForm.reportValidity()) return;
+
+  setButtonBusy(leaderboardSubmit, true, 'Enregistrement...');
+
+  try {
+    const data = await api('/api/account/leaderboard-visibility', {
+      method: 'PATCH',
+      body: { hidden: leaderboardSelect.value === 'hidden' }
+    });
+    applyAccount(data.user);
+    showToast('Visibilité du classement enregistrée.', 'success');
+  } catch (error) {
+    setFormMessage(leaderboardMessage, error.message, 'error');
+  } finally {
+    setButtonBusy(leaderboardSubmit, false);
   }
 });
 

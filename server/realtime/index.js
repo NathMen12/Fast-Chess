@@ -45,6 +45,21 @@ export function createRealtime({
     }
   }
 
+  function emitCursorToSpectators(gameId, payload) {
+    const sockets = io.sockets.adapter.rooms.get(`game:${gameId}`);
+    if (!sockets) return;
+
+    for (const socketId of sockets) {
+      const target = io.sockets.sockets.get(socketId);
+      if (!target) continue;
+
+      const viewer = gameService.viewerForGame(gameId, target.data.identity);
+      if (viewer?.canSpectate) {
+        target.volatile.emit('game:cursor', payload);
+      }
+    }
+  }
+
   io.use((socket, next) => {
     const cookies = parseCookieHeader(socket.handshake.headers.cookie);
     const { user, guest } = resolveIdentity({ cookies, config, users });
@@ -78,6 +93,12 @@ export function createRealtime({
       (current.sessionVersion ?? 0) !== (socket.data.sessionVersion ?? 0)
     ) {
       socket.emit('session:expired');
+      socket.disconnect(true);
+      return;
+    }
+
+    if (current.status !== 'active') {
+      socket.emit('account:suspended');
       socket.disconnect(true);
       return;
     }
@@ -121,7 +142,9 @@ export function createRealtime({
 
     socket.on('queue:join', (payload, ack) => {
       try {
-        if (!socket.data.account) throw new UnauthorizedError('Un compte est requis.');
+        if (!socket.data.account || socket.data.account.isGroupOnly) {
+          throw new UnauthorizedError('Un compte global est requis.');
+        }
         const mode = payload?.mode;
         const status = matchmaking.join(
           socket.data.account,
@@ -253,15 +276,23 @@ export function createRealtime({
         if (now - socket.data.lastCursorAt < 25) return;
         socket.data.lastCursorAt = now;
 
-        const x = Number(payload?.x);
-        const y = Number(payload?.y);
+        const x = Math.min(1, Math.max(0, Number(payload?.x)));
+        const y = Math.min(1, Math.max(0, Number(payload?.y)));
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
-        socket.to(`game:${gameId}`).volatile.emit('game:cursor', {
+        gameService.recordCursor(
+          gameId,
+          descriptor.color,
+          x,
+          y,
+          payload?.visible !== false
+        );
+
+        emitCursorToSpectators(gameId, {
           color: descriptor.color,
           label: descriptor.label,
-          x: Math.min(1, Math.max(0, x)),
-          y: Math.min(1, Math.max(0, y)),
+          x,
+          y,
           visible: payload?.visible !== false
         });
       } catch (error) {
@@ -283,7 +314,7 @@ export function createRealtime({
       for (const gameId of socket.data.gameIds) {
         const descriptor = gameService.playerDescriptor(gameId, socket.data.identity);
         if (descriptor) {
-          io.to(`game:${gameId}`).emit('game:cursor', {
+          emitCursorToSpectators(gameId, {
             color: descriptor.color,
             label: descriptor.label,
             x: 0,

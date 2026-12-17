@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { UnauthorizedError } from '../utils/errors.js';
+import { ForbiddenError, UnauthorizedError } from '../utils/errors.js';
 import {
   GUEST_COOKIE,
   SESSION_COOKIE,
@@ -11,6 +11,7 @@ import { signGuestToken, verifyGuestToken, verifyUserToken } from './tokens.js';
 export function resolveIdentity({ cookies, config, users }) {
   let user = null;
   let guest = null;
+  let suspended = false;
 
   const sessionToken = cookies?.[SESSION_COOKIE];
   if (sessionToken) {
@@ -18,18 +19,22 @@ export function resolveIdentity({ cookies, config, users }) {
     if (payload) {
       const found = users.findById(payload.userId);
       if (found && (found.sessionVersion ?? 0) === payload.sessionVersion) {
-        user = found;
+        if (found.status === 'active') {
+          user = found;
+        } else {
+          suspended = true;
+        }
       }
     }
   }
 
   const guestToken = cookies?.[GUEST_COOKIE];
-  if (!user && guestToken) {
+  if (!user && !suspended && guestToken) {
     const payload = verifyGuestToken(guestToken, config);
     if (payload) guest = { id: payload.guestId };
   }
 
-  return { user, guest };
+  return { user, guest, suspended };
 }
 
 export function createIdentityMiddleware({ config, users }) {
@@ -42,9 +47,41 @@ export function createIdentityMiddleware({ config, users }) {
   };
 }
 
+export function requireAdmin(req, res, next) {
+  if (!req.user) {
+    next(new UnauthorizedError());
+    return;
+  }
+  if (!req.user.isAdmin) {
+    next(new ForbiddenError('Accès réservé aux administrateurs.'));
+    return;
+  }
+  next();
+}
+
 export function requireUser(req, res, next) {
   if (!req.user) {
     next(new UnauthorizedError());
+    return;
+  }
+  next();
+}
+
+export function requireGlobalUser(req, res, next) {
+  if (!req.user) {
+    next(new UnauthorizedError());
+    return;
+  }
+  if (req.user.isGroupOnly) {
+    next(new ForbiddenError('Ce compte est limite a son groupe.'));
+    return;
+  }
+  next();
+}
+
+export function rejectGroupOnly(req, res, next) {
+  if (req.user?.isGroupOnly) {
+    next(new ForbiddenError('Ce compte est limite a son groupe.'));
     return;
   }
   next();
@@ -69,6 +106,35 @@ export function requirePageUser(req, res, next) {
   if (!req.user) {
     const nextPath = req.originalUrl || '/';
     res.redirect(302, `/login?next=${encodeURIComponent(nextPath)}`);
+    return;
+  }
+  next();
+}
+
+export function requirePageGlobalUser(req, res, next) {
+  if (!req.user) {
+    const nextPath = req.originalUrl || '/';
+    res.redirect(302, `/login?next=${encodeURIComponent(nextPath)}`);
+    return;
+  }
+  if (req.user.isGroupOnly) {
+    res.redirect(302, '/groups');
+    return;
+  }
+  next();
+}
+
+export function redirectGroupOnly(req, res, next) {
+  if (req.user?.isGroupOnly) {
+    res.redirect(302, '/groups');
+    return;
+  }
+  next();
+}
+
+export function requirePageAdmin(req, res, next) {
+  if (!req.user || !req.user.isAdmin) {
+    res.redirect(302, '/');
     return;
   }
   next();

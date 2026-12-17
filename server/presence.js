@@ -27,11 +27,25 @@ export class Presence {
     return true;
   }
 
+  removeUser(userId) {
+    return this.sockets.delete(String(userId));
+  }
+
   isOnline(userId) {
     return (this.sockets.get(String(userId))?.size ?? 0) > 0;
   }
 
   onlineUserIds() {
     return [...this.sockets.keys()].map((id) => Number(id));
+  }
+
+  onlineCount() {
+    return this.sockets.size;
+  }
+
+  socketCount() {
+    let total = 0;
+    for (const sockets of this.sockets.values()) total += sockets.size;
+    return total;
   }
 }

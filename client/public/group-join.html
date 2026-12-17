@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rejoindre un groupe - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/groups.css">
+</head>
+<body data-mode="join">
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container group-form-page">
+      <a class="back-link" href="/groups">Retour aux groupes</a>
+      <section class="card group-form-card">
+        <span class="hero__eyebrow">Invitation</span>
+        <h1>Rejoindre un groupe</h1>
+        <p class="hint">Saisissez le code à 8 caractères fourni par un admin.</p>
+
+        <form id="group-join-form" novalidate>
+          <div class="field">
+            <label for="group-join-code">Code d'invitation</label>
+            <input
+              id="group-join-code"
+              name="code"
+              type="text"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              minlength="8"
+              maxlength="8"
+              placeholder="XXXXXXXX"
+              required
+            >
+          </div>
+
+          <p id="group-join-message" class="form-message" role="alert" tabindex="-1" hidden></p>
+          <button class="button" type="submit" id="group-join-submit">Rejoindre</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Groupes privés</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/ui.js"></script>
+  <script type="module" src="/static/js/group-form.js"></script>
+</body>
+</html>

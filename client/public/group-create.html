@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Créer un groupe - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/groups.css">
+</head>
+<body data-mode="create">
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container group-form-page">
+      <a class="back-link" href="/groups">Retour aux groupes</a>
+      <section class="card group-form-card">
+        <span class="hero__eyebrow">Nouveau groupe</span>
+        <h1>Créer un groupe</h1>
+        <p class="hint">Le créateur devient propriétaire du groupe.</p>
+
+        <form id="group-create-form" novalidate>
+          <div class="field">
+            <label for="group-name">Nom du groupe</label>
+            <input id="group-name" name="name" type="text" minlength="2" maxlength="30" required>
+          </div>
+
+          <div class="field">
+            <label for="group-icon">Icône</label>
+            <select id="group-icon" name="icon">
+              <option value="knight">Cavalier</option>
+              <option value="rook">Tour</option>
+              <option value="queen">Dame</option>
+              <option value="king">Roi</option>
+              <option value="bishop">Fou</option>
+              <option value="pawn">Pion</option>
+              <option value="crown">Couronne</option>
+              <option value="shield">Bouclier</option>
+              <option value="star">Étoile</option>
+              <option value="flame">Flamme</option>
+              <option value="trophy">Trophée</option>
+              <option value="team">Équipe</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="group-description">Description (facultatif)</label>
+            <textarea id="group-description" name="description" maxlength="200" rows="3"></textarea>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="group-initial-elo">ELO initial</label>
+              <input id="group-initial-elo" name="initialElo" type="number" min="100" max="3000" value="1400" required>
+            </div>
+            <div class="field">
+              <label for="group-k">Facteur K</label>
+              <input id="group-k" name="kFactor" type="number" min="8" max="64" value="24" required>
+            </div>
+          </div>
+
+          <p id="group-create-message" class="form-message" role="alert" tabindex="-1" hidden></p>
+          <button class="button" type="submit" id="group-create-submit">Créer le groupe</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Groupes privés</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/ui.js"></script>
+  <script type="module" src="/static/js/group-form.js"></script>
+</body>
+</html>

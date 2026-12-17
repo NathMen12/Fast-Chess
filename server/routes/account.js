@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireUser } from '../auth/middleware.js';
+import { requireGlobalUser } from '../auth/middleware.js';
 import { hashPassword, verifyPassword } from '../auth/passwords.js';
 import { setSessionCookie, clearSessionCookie } from '../auth/cookies.js';
 import { signUserToken } from '../auth/tokens.js';
@@ -22,13 +22,13 @@ export function createAccountRouter({ config, users, logger, accountService }) {
     next();
   });
 
-  router.get('/', requireUser, (req, res) => {
+  router.get('/', requireGlobalUser, (req, res) => {
     res.json({
       user: withAccountMeta(users.toSelf(req.user), config)
     });
   });
 
-  router.patch('/display-name', requireUser, (req, res) => {
+  router.patch('/display-name', requireGlobalUser, (req, res) => {
     const body = readObjectBody(req.body);
     const displayName = validateDisplayName(body.displayName);
 
@@ -52,7 +52,24 @@ export function createAccountRouter({ config, users, logger, accountService }) {
     res.json({ user: withAccountMeta(users.toSelf(updated), config) });
   });
 
-  router.post('/password', requireUser, async (req, res) => {
+  router.patch('/leaderboard-visibility', requireGlobalUser, (req, res) => {
+    const body = readObjectBody(req.body);
+    if (typeof body.hidden !== 'boolean') {
+      throw new AppError('Choix de visibilite invalide.', {
+        status: 400,
+        code: 'invalid_leaderboard_visibility'
+      });
+    }
+
+    const updated = users.setLeaderboardHidden(req.user.id, body.hidden);
+    logger.info(
+      `Visibilite classement modifiee: ${updated.displayName} (@${updated.handle}) -> ${updated.leaderboardHidden ? 'masque' : 'visible'}`
+    );
+
+    res.json({ user: withAccountMeta(users.toSelf(updated), config) });
+  });
+
+  router.post('/password', requireGlobalUser, async (req, res) => {
     const body = readObjectBody(req.body);
     const currentPassword =
       typeof body.currentPassword === 'string' ? body.currentPassword : '';
@@ -85,7 +102,7 @@ export function createAccountRouter({ config, users, logger, accountService }) {
     res.json({ user: withAccountMeta(users.toSelf(updated), config) });
   });
 
-  router.delete('/', requireUser, async (req, res) => {
+  router.delete('/', requireGlobalUser, async (req, res) => {
     const body = readObjectBody(req.body);
     const confirmation =
       typeof body.confirmation === 'string' ? body.confirmation.trim() : '';

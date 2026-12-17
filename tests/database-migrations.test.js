@@ -30,13 +30,27 @@ test('applique les migrations et reste idempotent', () => {
 
   try {
     const first = openDatabase({ config, logger: silentLogger() });
-    assert.equal(first.pragma('user_version', { simple: true }), 4);
+    assert.equal(first.pragma('user_version', { simple: true }), 9);
     assert.ok(
       first.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'games'").get()
     );
-    assert.ok(
+assert.ok(
       first
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'friend_requests'")
+        .get()
+    );
+    const userColumns = first
+      .prepare('PRAGMA table_info(users)')
+      .all()
+      .map((column) => column.name);
+    assert.ok(userColumns.includes('is_admin'));
+    assert.ok(userColumns.includes('status'));
+    assert.ok(userColumns.includes('suspended_at'));
+    assert.ok(userColumns.includes('suspended_reason'));
+    assert.ok(userColumns.includes('leaderboard_hidden'));
+    assert.ok(
+      first
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'game_cursors'")
         .get()
     );
 
@@ -52,7 +66,7 @@ test('applique les migrations et reste idempotent', () => {
     first.close();
 
     const second = openDatabase({ config, logger: silentLogger() });
-    assert.equal(second.pragma('user_version', { simple: true }), 4);
+    assert.equal(second.pragma('user_version', { simple: true }), 9);
     assert.equal(second.prepare('SELECT COUNT(*) AS total FROM users').get().total, 1);
     second.close();
 
@@ -91,11 +105,11 @@ test('migre un compte existant vers handle minuscule et nom affiche', () => {
          VALUES (?, ?, ?, ?, ?)`
       )
       .run('LegacyName', 'hash', 1200, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
-    legacy.pragma('user_version = 3');
+    legacy.pragma('user_version = 1');
     legacy.close();
 
     const migrated = openDatabase({ config, logger: silentLogger() });
-    assert.equal(migrated.pragma('user_version', { simple: true }), 4);
+    assert.equal(migrated.pragma('user_version', { simple: true }), 9);
 
     const row = migrated
       .prepare('SELECT username, display_name, session_version FROM users WHERE id = 1')

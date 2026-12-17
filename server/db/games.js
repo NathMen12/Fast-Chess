@@ -40,6 +40,9 @@ function mapGame(row) {
     eloWhiteDelta: row.elo_white_delta,
     eloBlackDelta: row.elo_black_delta,
     seedGameId: row.seed_game_id,
+    groupId: row.group_id ?? null,
+    groupRated: Boolean(row.group_rated),
+    waitingExpiresAt: row.waiting_expires_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     startedAt: row.started_at,
@@ -56,6 +59,7 @@ export function createGamesRepository(db) {
        white_name, black_name, bot_id, bot_color,
        clock_initial_ms, clock_increment_ms, white_ms, black_ms,
        turn, fen, pgn, moves_json, result, result_reason, seed_game_id,
+       group_id, group_rated, waiting_expires_at,
        created_at, updated_at, started_at
      ) VALUES (
        @id, @mode, @status, @roomCode, @title, @createdByUserId,
@@ -63,6 +67,7 @@ export function createGamesRepository(db) {
        @whiteName, @blackName, @botId, @botColor,
        @clockInitialMs, @clockIncrementMs, @whiteMs, @blackMs,
        @turn, @fen, @pgn, @movesJson, @result, @resultReason, @seedGameId,
+       @groupId, @groupRated, @waitingExpiresAt,
        @createdAt, @updatedAt, @startedAt
      )`
   );
@@ -87,10 +92,22 @@ export function createGamesRepository(db) {
   const updateTitle = db.prepare(
     'UPDATE games SET title = @title, updated_at = @updatedAt WHERE id = @id'
   );
+  const insertCursor = db.prepare(
+    `INSERT INTO game_cursors (game_id, color, x, y, visible, ply, created_at)
+     VALUES (@gameId, @color, @x, @y, @visible, @ply, @createdAt)`
+  );
+  const listCursors = db.prepare(
+    `SELECT color, x, y, visible, ply, created_at
+     FROM game_cursors
+     WHERE game_id = @gameId
+     ORDER BY id ASC
+     LIMIT @limit`
+  );
   const deleteById = db.prepare('DELETE FROM games WHERE id = ?');
   const listSavedBot = db.prepare(
     `SELECT * FROM games
      WHERE mode = 'bot'
+       AND group_id IS NULL
        AND created_by_user_id = ?
        AND status IN ('active', 'paused')
      ORDER BY updated_at DESC`
@@ -98,14 +115,106 @@ export function createGamesRepository(db) {
   const listHistory = db.prepare(
     `SELECT * FROM games
      WHERE (white_user_id = @userId OR black_user_id = @userId)
+       AND group_id IS NULL
        AND status IN ('finished', 'aborted')
      ORDER BY COALESCE(ended_at, updated_at) DESC
      LIMIT @limit OFFSET @offset`
   );
-  const countHistory = db.prepare(
+  const listFinishedForAnalysis = db.prepare(
+    `SELECT id, fen, pgn, moves_json, result, result_reason
+     FROM games
+     WHERE status = 'finished'
+       AND result_reason = 'checkmate'
+       AND moves_json != '[]'
+     ORDER BY COALESCE(ended_at, updated_at) DESC
+     LIMIT @limit`
+  );
+const countHistory = db.prepare(
     `SELECT COUNT(*) AS total FROM games
      WHERE (white_user_id = ? OR black_user_id = ?)
+       AND group_id IS NULL
        AND status IN ('finished', 'aborted')`
+  );
+  const listGroupActive = db.prepare(
+    `SELECT * FROM games
+     WHERE group_id = @groupId
+       AND status IN ('waiting', 'starting', 'active')
+     ORDER BY
+       (status = 'waiting') DESC,
+       updated_at DESC`
+  );
+  const listGroupWaiting = db.prepare(
+    `SELECT * FROM games
+     WHERE group_id = @groupId
+       AND status = 'waiting'
+       AND (waiting_expires_at IS NULL OR waiting_expires_at > @now)
+     ORDER BY created_at ASC`
+  );
+  const listGroupHistory = db.prepare(
+    `SELECT * FROM games
+     WHERE group_id = @groupId
+       AND status IN ('finished', 'aborted')
+     ORDER BY COALESCE(ended_at, updated_at) DESC
+     LIMIT @limit OFFSET @offset`
+  );
+  const countGroupHistory = db.prepare(
+    `SELECT COUNT(*) AS total FROM games
+     WHERE group_id = @groupId
+       AND status IN ('finished', 'aborted')`
+  );
+  const findGroupWaiting = db.prepare(
+    `SELECT * FROM games
+     WHERE id = @id AND group_id = @groupId AND status = 'waiting'`
+  );
+  const hasWaitingGroupGame = db.prepare(
+    `SELECT 1 AS found
+     FROM games
+     WHERE group_id IS NOT NULL
+       AND status = 'waiting'
+       AND (white_user_id = @userId OR black_user_id = @userId)
+     LIMIT 1`
+  );
+  const listWaitingByGroupCreator = db.prepare(
+    `SELECT * FROM games
+     WHERE group_id = @groupId
+       AND status = 'waiting'
+       AND created_by_user_id = @userId`
+  );
+  const setWaitingExpiry = db.prepare(
+    'UPDATE games SET waiting_expires_at = @expiresAt, updated_at = @updatedAt WHERE id = @id'
+  );
+  const joinGroupWaiting = db.prepare(
+    `UPDATE games SET
+       status = 'active',
+       white_user_id = CASE WHEN @joinerColor = 'w' THEN @userId ELSE white_user_id END,
+       black_user_id = CASE WHEN @joinerColor = 'b' THEN @userId ELSE black_user_id END,
+       white_name = CASE WHEN @joinerColor = 'w' THEN @userName ELSE white_name END,
+       black_name = CASE WHEN @joinerColor = 'b' THEN @userName ELSE black_name END,
+       started_at = @now,
+       waiting_expires_at = NULL,
+       updated_at = @now
+     WHERE id = @id AND group_id = @groupId AND status = 'waiting'`
+  );
+  const abortGroupWaiting = db.prepare(
+    `UPDATE games SET
+       status = 'aborted',
+       result_reason = @reason,
+       waiting_expires_at = NULL,
+       updated_at = @now,
+       ended_at = @now
+     WHERE id = @id`
+  );
+  const expireGroupWaiting = db.prepare(
+    `UPDATE games
+     SET status = 'aborted',
+         result_reason = 'waiting_expired',
+         waiting_expires_at = NULL,
+         updated_at = @now,
+         ended_at = @now
+     WHERE status = 'waiting'
+       AND group_id IS NOT NULL
+       AND waiting_expires_at IS NOT NULL
+       AND waiting_expires_at <= @now`
   );
   const pauseActiveBotGames = db.prepare(
     `UPDATE games
@@ -134,6 +243,58 @@ export function createGamesRepository(db) {
     updateUserElo.run({ id: data.whiteUserId, elo: data.whiteAfter, updatedAt: data.updatedAt });
     updateUserElo.run({ id: data.blackUserId, elo: data.blackAfter, updatedAt: data.updatedAt });
     updateGameElo.run(data);
+  });
+  const updateGroupMember = db.prepare(
+    `UPDATE group_members SET
+       group_elo = CASE WHEN @rated THEN @groupElo ELSE group_elo END,
+       wins = wins + @wins,
+       draws = draws + @draws,
+       losses = losses + @losses,
+       updated_at = @updatedAt
+     WHERE id = @memberId`
+  );
+  const updateGroupGameResult = db.prepare(
+    `UPDATE games SET
+       elo_applied = @eloApplied,
+       elo_white_before = @whiteBefore,
+       elo_black_before = @blackBefore,
+       elo_white_delta = @whiteDelta,
+       elo_black_delta = @blackDelta,
+       updated_at = @updatedAt
+     WHERE id = @gameId`
+  );
+  const recordGroupResultTransaction = db.transaction((data) => {
+    if (data.whiteMemberId) {
+      updateGroupMember.run({
+        memberId: data.whiteMemberId,
+        rated: data.rated ? 1 : 0,
+        groupElo: data.whiteAfter ?? 0,
+        wins: data.whiteOutcome === 'win' ? 1 : 0,
+        draws: data.whiteOutcome === 'draw' ? 1 : 0,
+        losses: data.whiteOutcome === 'loss' ? 1 : 0,
+        updatedAt: data.updatedAt
+      });
+    }
+    if (data.blackMemberId) {
+      updateGroupMember.run({
+        memberId: data.blackMemberId,
+        rated: data.rated ? 1 : 0,
+        groupElo: data.blackAfter ?? 0,
+        wins: data.blackOutcome === 'win' ? 1 : 0,
+        draws: data.blackOutcome === 'draw' ? 1 : 0,
+        losses: data.blackOutcome === 'loss' ? 1 : 0,
+        updatedAt: data.updatedAt
+      });
+    }
+    updateGroupGameResult.run({
+      gameId: data.gameId,
+      eloApplied: data.rated ? 1 : 0,
+      whiteBefore: data.whiteBefore ?? null,
+      blackBefore: data.blackBefore ?? null,
+      whiteDelta: data.whiteDelta ?? null,
+      blackDelta: data.blackDelta ?? null,
+      updatedAt: data.updatedAt
+    });
   });
 
   return {
@@ -164,6 +325,9 @@ export function createGamesRepository(db) {
         result: data.result ?? '*',
         resultReason: data.resultReason ?? null,
         seedGameId: data.seedGameId ?? null,
+        groupId: data.groupId ?? null,
+        groupRated: data.groupRated ? 1 : 0,
+        waitingExpiresAt: data.waitingExpiresAt ?? null,
         createdAt: data.createdAt,
         updatedAt: data.updatedAt,
         startedAt: data.startedAt ?? null
@@ -215,6 +379,10 @@ export function createGamesRepository(db) {
       return listHistory.all({ userId, limit, offset }).map(mapGame);
     },
 
+    listFinishedForAnalysis(limit = 50) {
+      return listFinishedForAnalysis.all({ limit }).map(mapGame);
+    },
+
     countHistory(userId) {
       return countHistory.get(userId, userId).total;
     },
@@ -230,6 +398,90 @@ export function createGamesRepository(db) {
     applyElo(data) {
       applyEloTransaction(data);
       return mapGame(selectById.get(data.gameId));
+    },
+
+    listGroupActive(groupId) {
+      return listGroupActive.all({ groupId }).map(mapGame);
+    },
+
+    listGroupWaiting(groupId, now = new Date().toISOString()) {
+      return listGroupWaiting.all({ groupId, now }).map(mapGame);
+    },
+
+    listGroupHistory(groupId, { limit = 20, offset = 0 } = {}) {
+      return listGroupHistory.all({ groupId, limit, offset }).map(mapGame);
+    },
+
+    countGroupHistory(groupId) {
+      return countGroupHistory.get({ groupId }).total;
+    },
+
+    findGroupWaiting(id, groupId) {
+      return mapGame(findGroupWaiting.get({ id, groupId }));
+    },
+
+    hasWaitingGroupGame(userId) {
+      return Boolean(hasWaitingGroupGame.get({ userId }));
+    },
+
+    listWaitingByGroupCreator(groupId, userId) {
+      return listWaitingByGroupCreator.all({ groupId, userId }).map(mapGame);
+    },
+
+    setWaitingExpiry(id, expiresAt, updatedAt = new Date().toISOString()) {
+      setWaitingExpiry.run({ id, expiresAt, updatedAt });
+      return mapGame(selectById.get(id));
+    },
+
+    joinGroupWaiting(id, groupId, { joinerColor, userId, userName, now }) {
+      joinGroupWaiting.run({ id, groupId, joinerColor, userId, userName, now });
+      return mapGame(selectById.get(id));
+    },
+
+    abortGroupWaiting(id, reason, now = new Date().toISOString()) {
+      return abortGroupWaiting.run({ id, reason, now }).changes;
+    },
+
+    expireGroupWaiting(now = new Date().toISOString()) {
+      return expireGroupWaiting.run({ now }).changes;
+    },
+
+    recordGroupResult(data) {
+      recordGroupResultTransaction(data);
+      return mapGame(selectById.get(data.gameId));
+    },
+
+    addCursor({ gameId, color, x, y, visible = true, ply = 0, createdAt }) {
+      insertCursor.run({
+        gameId,
+        color,
+        x,
+        y,
+        visible: visible ? 1 : 0,
+        ply,
+        createdAt
+      });
+    },
+
+    addCursors(cursors) {
+      const insertMany = db.transaction((items) => {
+        for (const item of items) {
+          insertCursor.run({
+            gameId: item.gameId,
+            color: item.color,
+            x: item.x,
+            y: item.y,
+            visible: item.visible ? 1 : 0,
+            ply: item.ply,
+            createdAt: item.createdAt
+          });
+        }
+      });
+      insertMany(cursors);
+    },
+
+    listCursors(gameId, limit = 6000) {
+      return listCursors.all({ gameId, limit });
     }
   };
 }

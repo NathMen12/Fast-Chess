@@ -12,7 +12,7 @@ export function createPlayersRouter({ users, leaderboard }) {
 
   router.get('/:handle', (req, res) => {
     const user = users.findByHandle(normalizeHandle(req.params.handle));
-    if (!user) {
+    if (!user || user.isGroupOnly) {
       throw new NotFoundError('Joueur introuvable.');
     }
 
@@ -22,7 +22,8 @@ export function createPlayersRouter({ users, leaderboard }) {
     res.json({
       player: {
         ...users.toPublic(user),
-        rank: stats?.rank ?? null,
+        leaderboardHidden: Boolean(user.leaderboardHidden),
+        rank: user.leaderboardHidden ? null : stats?.rank ?? null,
         wins: stats?.wins ?? 0,
         draws: stats?.draws ?? 0,
         losses: stats?.losses ?? 0,

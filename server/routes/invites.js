@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireUser } from '../auth/middleware.js';
+import { requireGlobalUser } from '../auth/middleware.js';
 import { AppError } from '../utils/errors.js';
 import { createRateLimiter } from '../utils/rate-limit.js';
 
@@ -24,7 +24,7 @@ export function createInvitesRouter({ inviteService, logger }) {
     next();
   });
 
-  router.post('/', requireUser, inviteLimiter, (req, res) => {
+  router.post('/', requireGlobalUser, inviteLimiter, (req, res) => {
     const body = readObjectBody(req.body);
     const friendId = Number(body.friendId);
     if (!Number.isInteger(friendId) || friendId <= 0) {
@@ -39,12 +39,12 @@ export function createInvitesRouter({ inviteService, logger }) {
     res.status(201).json(result);
   });
 
-  router.post('/:id/accept', requireUser, (req, res) => {
+  router.post('/:id/accept', requireGlobalUser, (req, res) => {
     const result = inviteService.respond(req.params.id, req.user, true);
     res.json(result);
   });
 
-  router.post('/:id/decline', requireUser, (req, res) => {
+  router.post('/:id/decline', requireGlobalUser, (req, res) => {
     const result = inviteService.respond(req.params.id, req.user, false);
     res.json(result);
   });

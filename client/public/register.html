@@ -7,8 +7,8 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/layout.css">
-  <link rel="stylesheet" href="/static/css/pages.css">
   <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
 </head>
 <body>
   <header class="site-header">
@@ -31,9 +31,20 @@
 
   <main>
     <div class="container">
-      <section class="card auth-card">
-        <span class="hero__eyebrow">Compte</span>
-        <h1>Créer un compte</h1>
+      <div class="auth-page">
+        <aside class="auth-aside">
+          <span class="hero__eyebrow">Première partie</span>
+          <p class="auth-aside__quote">Prenez place. Le club vous attend.</p>
+          <p class="auth-aside__note">
+            Un identifiant, un nom de joueur et vous entrez avec 1200 points ELO.
+            Votre progression commence ici.
+          </p>
+          <img class="auth-aside__piece" src="/assets/b_Knight.png" alt="">
+        </aside>
+
+        <section class="card auth-card">
+          <span class="hero__eyebrow">Compte</span>
+          <h1>Créer un compte</h1>
         <p class="auth-card__lead">
           Votre classement démarre à 1200 points ELO.
         </p>
@@ -107,7 +118,8 @@
           Déjà un compte ?
           <a id="login-link" href="/login">Se connecter</a>
         </p>
-      </section>
+        </section>
+      </div>
     </div>
   </main>
 

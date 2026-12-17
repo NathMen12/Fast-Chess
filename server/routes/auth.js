@@ -5,7 +5,7 @@ import { ensureGuestIdentity } from '../auth/middleware.js';
 import { signUserToken } from '../auth/tokens.js';
 import { validateLogin, validateRegistration } from '../auth/validation.js';
 import { withAccountMeta } from '../auth/account.js';
-import { ConflictError, UnauthorizedError } from '../utils/errors.js';
+import { AppError, ConflictError, UnauthorizedError } from '../utils/errors.js';
 import { createRateLimiter } from '../utils/rate-limit.js';
 
 function isHandleTaken(error) {
@@ -66,6 +66,18 @@ export function createAuthRouter({ config, users, logger }) {
     if (!valid || !user) {
       logger.alert(`Échec de connexion pour @${handle} depuis ${req.ip}`);
       throw new UnauthorizedError('Identifiant ou mot de passe incorrect.');
+    }
+
+    if (user.status !== 'active') {
+      logger.alert(`Connexion refusée pour @${user.handle}: compte suspendu`);
+      throw new AppError('Ce compte est suspendu.', {
+        status: 403,
+        code: 'account_suspended',
+        details: {
+          reason: user.suspendedReason,
+          suspendedAt: user.suspendedAt
+        }
+      });
     }
 
     setSessionCookie(res, signUserToken(user, config), config);

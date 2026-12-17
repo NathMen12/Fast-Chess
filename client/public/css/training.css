@@ -4,6 +4,13 @@
   justify-content: space-between;
   gap: var(--space-4);
   margin-bottom: var(--space-5);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.training-header h1 {
+  margin-bottom: var(--space-2);
+  font-size: clamp(2.35rem, 4.4vw, 3.8rem);
 }
 
 .training-header p {
@@ -20,42 +27,49 @@
 }
 
 .color-choice__label {
-  font-size: 0.85rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--ink-soft);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .segmented {
   display: inline-flex;
-  gap: 3px;
-  padding: 3px;
+  gap: 0;
+  padding: 0;
   border: 1px solid var(--line-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
+  overflow: hidden;
 }
 
 .segmented button {
-  min-height: 34px;
+  min-height: 44px;
   padding: 0 var(--space-4);
   border: 0;
-  border-radius: 999px;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
   background: transparent;
   color: var(--ink-soft);
   font: inherit;
-  font-size: 0.88rem;
-  font-weight: 600;
+  font-size: 0.86rem;
+  font-weight: 650;
   cursor: pointer;
 }
 
+.segmented button:last-child {
+  border-right: 0;
+}
+
 .segmented button:hover {
+  background: var(--paper-deep);
   color: var(--ink);
 }
 
 .segmented button[aria-pressed="true"] {
   background: var(--sage-strong);
-  color: #f7f5ef;
+  color: #fff8ea;
 }
 
 .training-section {
@@ -71,156 +85,60 @@
   color: var(--ink-soft);
 }
 
-.bots-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-.bot-card {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: var(--space-3);
-  padding: var(--space-4);
-}
-
-.bot-card__icon {
-  width: 64px;
-  height: 64px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-md);
-  background: var(--sage-soft);
-}
-
-.bot-card__icon img {
-  width: 48px;
-  height: 48px;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 1px rgba(23, 33, 28, 0.28));
-}
-
-.bot-card__body {
-  min-width: 0;
-}
-
-.bot-card h3 {
-  margin-bottom: var(--space-1);
-}
-
-.bot-card__description {
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: 0.92rem;
-}
-
-.bot-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.bot-card__footer {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--line);
-}
-
-.bot-card__strength {
-  color: var(--ink-muted);
-  font-size: 0.8rem;
-  font-family: var(--font-mono);
-}
-
-.saved-list {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  overflow: hidden;
-}
-
-.saved-game {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  border-bottom: 1px solid var(--line);
-}
-
-.saved-game:last-child {
-  border-bottom: 0;
-}
-
-.saved-game__info {
-  min-width: 0;
-}
-
-.saved-game__title {
-  margin: 0 0 var(--space-1);
-  font-family: var(--font-body);
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.saved-game__meta {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: 0.84rem;
-}
-
-.saved-game__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  justify-content: flex-end;
-}
-
 .training-loading {
   color: var(--ink-muted);
 }
 
-@media (max-width: 900px) {
-  .bots-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 640px) {
-  .training-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .saved-game {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .saved-game__actions {
-    justify-content: flex-start;
-  }
-}
 .training-choice-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
 .training-choice {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  min-height: 15rem;
+  min-height: 18rem;
   padding: var(--space-5);
+  border-top: 4px solid var(--sage-strong);
+  overflow: hidden;
+}
+
+.training-choice:first-child {
+  background: var(--surface-ink);
+  border-color: var(--brass);
+  color: #f7f0e2;
+}
+
+.training-choice:first-child h2 {
+  color: #fff8ea;
+}
+
+.training-choice:first-child p {
+  color: rgba(247, 240, 226, 0.7);
+}
+
+.training-choice:first-child .mode-card__index {
+  color: var(--brass);
+}
+
+.training-choice:first-child .badge {
+  border-color: rgba(247, 240, 226, 0.38);
+  color: rgba(247, 240, 226, 0.78);
+}
+
+.training-choice:first-child .button {
+  --button-bg: transparent;
+  --button-border: var(--brass);
+  --button-fg: #fff8ea;
+}
+
+.training-choice:first-child .button:hover {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: var(--ink);
 }
 
 .training-choice h2 {
@@ -240,10 +158,187 @@
   flex-wrap: wrap;
   margin-top: auto;
   padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.training-choice:first-child .training-choice__footer {
+  border-top-color: rgba(247, 240, 226, 0.2);
+}
+
+.bots-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--line-strong);
+  background: var(--line-strong);
+}
+
+.bot-card {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.bot-card__icon {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  background-color: #e9dec7;
+  background-image: conic-gradient(rgba(47, 75, 58, 0.18) 25%, transparent 0 50%, rgba(47, 75, 58, 0.18) 0 75%, transparent 0);
+  background-size: 50% 50%;
+}
+
+.bot-card__icon img {
+  width: 49px;
+  height: 49px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 2px rgba(23, 33, 28, 0.3));
+}
+
+.bot-card__body {
+  min-width: 0;
+}
+
+.bot-card h3 {
+  margin-bottom: var(--space-1);
+  font-size: 1.2rem;
+}
+
+.bot-card__description {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.bot-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.bot-card__footer {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.bot-card__strength {
+  color: var(--ink-muted);
+  font-size: 0.76rem;
+  font-family: var(--font-mono);
+}
+
+.saved-list {
+  border-top: 1px solid var(--line);
+  background: transparent;
+}
+
+.saved-game {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.saved-game:last-child {
+  border-bottom: 0;
+}
+
+.saved-game__info {
+  min-width: 0;
+}
+
+.saved-game__title {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 600;
+}
+
+.saved-game__meta {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+}
+
+.saved-game__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+@media (max-width: 900px) {
+  .bots-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 760px) {
   .training-choice-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .training-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .saved-game {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .saved-game__actions {
+    justify-content: flex-start;
+  }
+
+  .bot-card {
+    grid-template-columns: 56px minmax(0, 1fr);
+    padding: var(--space-3);
+  }
+
+  .bot-card__icon {
+    width: 56px;
+    height: 56px;
+  }
+
+  .bot-card__icon img {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+@media (max-width: 520px) {
+  .segmented {
+    display: flex;
+    width: 100%;
+  }
+
+  .segmented button {
+    flex: 1 1 0;
+    padding-inline: var(--space-2);
+  }
+
+  .training-choice {
+    min-height: 0;
+    padding: var(--space-4);
   }
 }

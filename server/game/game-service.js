@@ -49,18 +49,89 @@ function winnerFromResult(result) {
 }
 
 export class GameService {
-  constructor({ config, logger, users, games, botPool, now = () => new Date() }) {
+  constructor({ config, logger, users, games, botPool, groups, now = () => new Date() }) {
     this.config = config;
     this.logger = logger;
     this.users = users;
     this.games = games;
     this.botPool = botPool;
+    this.groups = groups;
     this.now = now;
     this.sessions = new Map();
     this.rooms = new Map();
+    this.cursorBuffer = new Map();
+    this.cursorLastAt = new Map();
+    this.cursorTimer = setInterval(() => this.flushCursors(), 2000);
+    this.cursorTimer.unref?.();
     this.emitToGame = () => {};
     this.clockTimer = setInterval(() => this.tickClocks(), CLOCK_TICK_MS);
     this.clockTimer.unref?.();
+  }
+
+  recordCursor(gameId, color, x, y, visible = true) {
+    const session = this.sessions.get(gameId);
+    if (!session || session.status !== 'active') return;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+
+    const key = `${gameId}:${color}`;
+    const now = Date.now();
+    const last = this.cursorLastAt.get(key) ?? 0;
+    if (now - last < 80) return;
+    this.cursorLastAt.set(key, now);
+
+    let samples = this.cursorBuffer.get(gameId);
+    if (!samples) {
+      samples = [];
+      this.cursorBuffer.set(gameId, samples);
+    }
+
+    samples.push({
+      gameId,
+      color,
+      x: Math.min(1, Math.max(0, x)),
+      y: Math.min(1, Math.max(0, y)),
+      visible,
+      ply: session.chessGame.history().length,
+      createdAt: this.now().toISOString()
+    });
+
+    if (samples.length > 6000) samples.splice(0, samples.length - 6000);
+  }
+
+  flushCursors() {
+    if (this.cursorBuffer.size === 0) return;
+    const pending = [...this.cursorBuffer.values()].flat();
+    this.cursorBuffer.clear();
+    if (pending.length === 0) return;
+
+    try {
+      this.games.addCursors(pending);
+    } catch (error) {
+      this.logger.error('Impossible d’enregistrer les curseurs de partie', error);
+    }
+  }
+
+  getCursors(gameId, identity) {
+    const session = this.sessions.get(gameId);
+    const row = this.games.findById(gameId);
+    if (!session && !row) throw new NotFoundError('Partie introuvable.');
+
+    const accessRow = session
+      ? {
+          groupId: session.groupId ?? null,
+          createdByUserId: session.createdByUserId,
+          whiteUserId: session.players.w.userId ?? null,
+          blackUserId: session.players.b.userId ?? null,
+          whiteGuestId: session.players.w.guestId ?? null,
+          blackGuestId: session.players.b.guestId ?? null
+        }
+      : row;
+    if (!this.canAccessRow(accessRow, identity)) {
+      throw new ForbiddenError('Vous n’avez pas accès à cette partie.');
+    }
+
+    this.flushCursors();
+    return this.games.listCursors(gameId);
   }
 
   setEmitter(emitter) {
@@ -276,6 +347,10 @@ export class GameService {
 
   canAccessRow(row, identity) {
     if (!row || !identity) return false;
+    if (row.groupId) {
+      if (!identity.userId) return false;
+      return Boolean(this.groups?.findMember(row.groupId, identity.userId));
+    }
     if (identity.userId) {
       if (
         row.createdByUserId === identity.userId ||
@@ -296,6 +371,7 @@ export class GameService {
   seatPublic(seat) {
     return {
       kind: seat.kind,
+      userId: seat.userId ?? null,
       name: seat.name,
       elo: seat.elo ?? null,
       platform: seat.platform ?? 'unknown',
@@ -312,6 +388,8 @@ export class GameService {
       status: session.status,
       playing: Boolean(session.playing),
       title: session.title,
+      groupId: session.groupId ?? null,
+      groupRated: Boolean(session.groupRated),
       roomCode: session.roomCode ?? null,
       createdAt: session.createdAt,
       startedAt: session.startedAt,
@@ -350,6 +428,7 @@ export class GameService {
       elo: session.eloDeltas
         ? {
             applied: true,
+            scope: session.groupId ? 'group' : 'global',
             ...session.eloDeltas
           }
         : null
@@ -358,9 +437,15 @@ export class GameService {
 
   viewerForSession(session, identity) {
     const color = this.colorForIdentity(session, identity);
+    const canSpectate = Boolean(
+      session.groupId &&
+      identity?.userId &&
+      this.groups?.findMember(session.groupId, identity.userId)
+    );
     return {
       color,
-      isPlayer: Boolean(color)
+      isPlayer: Boolean(color),
+      canSpectate: canSpectate && !color
     };
   }
 
@@ -368,6 +453,15 @@ export class GameService {
     const session = this.sessions.get(gameId);
     if (!session) return { color: null, isPlayer: false };
     return this.viewerForSession(session, identity);
+  }
+
+  eloForUser(row, userId) {
+    if (!userId) return null;
+    if (row.groupId) {
+      const member = this.groups?.findMember(row.groupId, userId);
+      if (member) return member.groupElo;
+    }
+    return this.users.findById(userId)?.elo ?? null;
   }
 
   buildBotSession(row) {
@@ -379,9 +473,6 @@ export class GameService {
       elo: null,
       description: ''
     };
-
-    const whiteUser = row.whiteUserId ? this.users.findById(row.whiteUserId) : null;
-    const blackUser = row.blackUserId ? this.users.findById(row.blackUserId) : null;
 
     const whiteSeat =
       row.botColor === 'w'
@@ -396,7 +487,7 @@ export class GameService {
             kind: 'user',
             userId: row.whiteUserId,
             name: row.whiteName,
-            elo: whiteUser?.elo ?? null,
+            elo: this.eloForUser(row, row.whiteUserId),
             connected: true
           };
 
@@ -413,7 +504,7 @@ export class GameService {
             kind: 'user',
             userId: row.blackUserId,
             name: row.blackName,
-            elo: blackUser?.elo ?? null,
+            elo: this.eloForUser(row, row.blackUserId),
             connected: true
           };
 
@@ -427,6 +518,8 @@ export class GameService {
       startedAt: row.startedAt,
       endedAt: row.endedAt,
       createdByUserId: row.createdByUserId,
+      groupId: row.groupId ?? null,
+      groupRated: Boolean(row.groupRated),
       bot,
       botId: row.botId,
       botColor: row.botColor,
@@ -467,7 +560,7 @@ export class GameService {
           userId,
           guestId: null,
           name,
-          elo: user?.elo ?? null,
+          elo: this.eloForUser(row, userId),
           connected: false
         };
       }
@@ -503,6 +596,8 @@ export class GameService {
       startedAt: row.startedAt,
       endedAt: row.endedAt,
       createdByUserId: row.createdByUserId,
+      groupId: row.groupId ?? null,
+      groupRated: Boolean(row.groupRated),
       bot: bot
         ? {
             ...bot
@@ -699,14 +794,14 @@ export class GameService {
     }
   }
 
-  setStartTimer(session) {
+  setStartTimer(session, duration = START_TIMEOUT_MS) {
     if (session.startTimer) clearTimeout(session.startTimer);
     session.startTimer = setTimeout(() => {
       session.startTimer = null;
       if (!session.playing && session.status === 'active') {
         this.abortSession(session, 'start_timeout');
       }
-    }, START_TIMEOUT_MS);
+    }, duration);
     session.startTimer.unref?.();
   }
 
@@ -952,7 +1047,89 @@ export class GameService {
     );
   }
 
-  async createBotGame(user, { botId, color = 'random' } = {}) {
+  applyGroupResult(session) {
+    if (session.groupStatsApplied) return;
+    if (!session.result || session.result === '*') return;
+
+    const whiteMember = session.players.w.userId
+      ? this.groups?.findMember(session.groupId, session.players.w.userId)
+      : null;
+    const blackMember = session.players.b.userId
+      ? this.groups?.findMember(session.groupId, session.players.b.userId)
+      : null;
+    if (!whiteMember && !blackMember) {
+      session.groupStatsApplied = true;
+      return;
+    }
+
+    const group = this.groups?.findById(session.groupId);
+    const whiteOutcome =
+      session.result === '1/2-1/2'
+        ? 'draw'
+        : session.result === '1-0'
+          ? 'win'
+          : 'loss';
+    const blackOutcome =
+      whiteOutcome === 'draw' ? 'draw' : whiteOutcome === 'win' ? 'loss' : 'win';
+
+    let whiteBefore = whiteMember?.groupElo ?? group?.initialElo ?? 0;
+    let blackBefore = blackMember?.groupElo ?? group?.initialElo ?? 0;
+    let whiteAfter = whiteBefore;
+    let blackAfter = blackBefore;
+    let whiteDelta = 0;
+    let blackDelta = 0;
+    let rated = false;
+
+    if (session.groupRated && whiteMember && blackMember && group) {
+      const calculation = calculateElo({
+        whiteElo: whiteMember.groupElo,
+        blackElo: blackMember.groupElo,
+        result: session.result,
+        kFactor: group.kFactor
+      });
+      whiteDelta = calculation.whiteDelta;
+      blackDelta = calculation.blackDelta;
+      whiteAfter = whiteMember.groupElo + whiteDelta;
+      blackAfter = blackMember.groupElo + blackDelta;
+      whiteBefore = whiteMember.groupElo;
+      blackBefore = blackMember.groupElo;
+      rated = true;
+    }
+
+    this.games.recordGroupResult({
+      gameId: session.id,
+      whiteMemberId: whiteMember?.memberId ?? null,
+      blackMemberId: blackMember?.memberId ?? null,
+      rated,
+      whiteOutcome,
+      blackOutcome,
+      whiteBefore: rated ? whiteBefore : null,
+      blackBefore: rated ? blackBefore : null,
+      whiteAfter: rated ? whiteAfter : null,
+      blackAfter: rated ? blackAfter : null,
+      whiteDelta: rated ? whiteDelta : null,
+      blackDelta: rated ? blackDelta : null,
+      updatedAt: this.now().toISOString()
+    });
+
+    if (rated) {
+      session.eloApplied = true;
+      session.eloDeltas = {
+        whiteBefore,
+        blackBefore,
+        whiteDelta,
+        blackDelta,
+        whiteAfter,
+        blackAfter
+      };
+      session.players.w.elo = whiteAfter;
+      session.players.b.elo = blackAfter;
+    }
+
+    session.groupStatsApplied = true;
+  }
+
+  async createBotGame(user, { botId, color = 'random', groupId = null, groupRated = false } = {}) {
     if (!user) throw new ForbiddenError();
     const bot = getBotDefinition(botId);
     if (!bot) throw new NotFoundError('Bot introuvable.');
@@ -1011,12 +1188,16 @@ export class GameService {
       pgn: chess.pgn,
       moves: chess.history,
       result: '*',
+      seedGameId: null,
+      groupId,
+      groupRated: Boolean(groupId && groupRated),
       createdAt: iso,
       updatedAt: iso,
       startedAt: iso
     });
 
     const session = this.buildBotSession(row);
+    session.groupStatsApplied = false;
     session.chessGame = chessGame;
     session.players = {
       w:
@@ -1362,6 +1543,7 @@ export class GameService {
       if (!this.canAccessRow(
         {
           createdByUserId: session.createdByUserId,
+          groupId: session.groupId ?? null,
           whiteUserId: session.players.w.userId ?? null,
           blackUserId: session.players.b.userId ?? null,
           whiteGuestId: session.players.w.guestId ?? null,
@@ -1377,10 +1559,13 @@ export class GameService {
       };
     }
 
-    const row = this.games.findById(gameId);
+const row = this.games.findById(gameId);
     if (!row) throw new NotFoundError('Partie introuvable.');
     if (!this.canAccessRow(row, identity)) {
-      throw new ForbiddenError('Vous n avez pas acces à cette partie.');
+      throw new ForbiddenError("Vous n avez pas acces  Ǹ cette partie.");
+    }
+    if (row.groupId && row.status === 'waiting') {
+      throw new ConflictError("La partie n'a pas encore commencé.");
     }
 
     const sessionFromRow = this.buildSessionFromRow(row);
@@ -1565,8 +1750,13 @@ export class GameService {
     session.winner = winner;
     session.endedAt = this.now().toISOString();
     session.chessGame.setResult(result);
-    this.applyEloIfNeeded(session);
+    if (session.groupId) {
+      this.applyGroupResult(session);
+    } else {
+      this.applyEloIfNeeded(session);
+    }
     this.persist(session, { endedAt: session.endedAt });
+    this.flushCursors();
 
     if (session.roomCode) {
       const room = this.rooms.get(session.roomCode);
@@ -1612,6 +1802,7 @@ export class GameService {
     session.winner = null;
     session.endedAt = this.now().toISOString();
     this.persist(session, { endedAt: session.endedAt });
+    this.flushCursors();
 
     if (session.roomCode) {
       const room = this.rooms.get(session.roomCode);
@@ -1767,6 +1958,39 @@ export class GameService {
     };
   }
 
+  handleAccountSuspension(userId) {
+    for (const session of [...this.sessions.values()]) {
+      const color = this.colorForIdentity(session, { userId });
+      if (!color) continue;
+
+      if (session.mode === 'bot') {
+        if (session.status === 'active') {
+          this.cancelBotMove(session);
+          this.clearStartTimer(session);
+          this.clearDisconnectTimers(session);
+          if (session.clocks) {
+            stopClock(session.clocks);
+          }
+          session.status = 'paused';
+          this.persist(session);
+        }
+        continue;
+      }
+
+      this.abortSession(session, 'account_suspended');
+    }
+
+    for (const [code, room] of [...this.rooms]) {
+      if (room.creator?.userId !== userId) continue;
+      if (room.timer) {
+        clearTimeout(room.timer);
+        room.timer = null;
+      }
+      room.status = 'cancelled';
+      this.rooms.delete(code);
+    }
+  }
+
   handleAccountDeletion(userId) {
     for (const session of [...this.sessions.values()]) {
       const color = this.colorForIdentity(session, { userId });
@@ -1791,6 +2015,285 @@ export class GameService {
       }
       room.status = 'cancelled';
       this.rooms.delete(code);
+    }
+  }
+
+  groupMemberOrThrow(groupId, userId) {
+    if (!userId) throw new ForbiddenError('Authentification requise.');
+    const member = this.groups?.findMember(groupId, userId);
+    if (!member) throw new ForbiddenError("Vous n'êtes pas membre de ce groupe.");
+    return member;
+  }
+
+  waitingGamePublic(row, viewerUserId = null) {
+    const creatorColor = row.whiteUserId ? 'w' : 'b';
+    const creatorUserId = creatorColor === 'w' ? row.whiteUserId : row.blackUserId;
+    const buildSeat = (color) => {
+      const userId = color === 'w' ? row.whiteUserId : row.blackUserId;
+      const name = color === 'w' ? row.whiteName : row.blackName;
+      const member = userId ? this.groups?.findMember(row.groupId, userId) : null;
+      return {
+        kind: userId ? 'user' : 'waiting',
+        userId,
+        name,
+        elo: member?.groupElo ?? null,
+        connected: false
+      };
+    };
+    return {
+      id: row.id,
+      mode: row.mode,
+      status: row.status,
+      groupId: row.groupId,
+      groupRated: Boolean(row.groupRated),
+      title: row.title,
+      createdAt: row.createdAt,
+      waitingExpiresAt: row.waitingExpiresAt,
+      creatorColor,
+      creatorUserId,
+      canJoin: Boolean(viewerUserId && viewerUserId !== creatorUserId),
+      players: {
+        w: buildSeat('w'),
+        b: buildSeat('b')
+      },
+      clock: row.clockInitialMs
+        ? {
+            initialMs: row.clockInitialMs,
+            incrementMs: row.clockIncrementMs,
+            label: timeControlLabel({
+              initialMs: row.clockInitialMs,
+              incrementMs: row.clockIncrementMs
+            })
+          }
+        : { initialMs: null, incrementMs: 0, label: 'Sans pendule' }
+    };
+  }
+
+  groupGameSummary(row) {
+    const session = this.sessions.get(row.id);
+    if (session) {
+      return this.publicGame(session);
+    }
+    const fromRow = this.buildSessionFromRow(row);
+    return this.publicGame(fromRow);
+  }
+
+  listGroupGames(groupId, userId) {
+    this.groupMemberOrThrow(groupId, userId);
+    const now = this.now().toISOString();
+    this.games.expireGroupWaiting(now);
+
+    const rows = this.games.listGroupActive(groupId);
+    const active = [];
+    const waiting = [];
+
+    for (const row of rows) {
+      if (row.status === 'waiting') {
+        waiting.push(this.waitingGamePublic(row, userId));
+      } else {
+        active.push(this.groupGameSummary(row));
+      }
+    }
+
+    return { active, waiting };
+  }
+
+  async createGroupGame(groupId, user, bodyInput) {
+    this.groupMemberOrThrow(groupId, user.id);
+    const body = bodyInput ?? {};
+    const opponent = body.opponent === 'bot' ? 'bot' : 'human';
+    const rated = Boolean(body.rated) && opponent !== 'bot';
+    const color = ['w', 'b', 'random'].includes(body.color) ? body.color : 'random';
+
+    if (opponent === 'bot') {
+      const botId = typeof body.botId === 'string' ? body.botId.trim() : '';
+      if (!botId) {
+        throw new AppError('Bot manquant.', { status: 400, code: 'invalid_bot' });
+      }
+      return this.createBotGame(user, {
+        botId,
+        color,
+        groupId,
+        groupRated: false
+      });
+    }
+
+    if (this.hasActiveHumanGame(user.id)) {
+      throw new ConflictError('Vous avez déjà une partie en cours.');
+    }
+    if (this.games.hasWaitingGroupGame(user.id)) {
+      throw new ConflictError("Vous avez déjà une partie de groupe en attente.");
+    }
+
+    const control = CUSTOM_TIME_CONTROLS.find(
+      (entry) => entry.id === (body.timeControl ?? '10+0')
+    );
+    if (!control) {
+      throw new AppError('Cadence invalide.', {
+        status: 400,
+        code: 'invalid_time_control'
+      });
+    }
+
+    const creatorColor =
+      color === 'random' ? (randomInt(0, 2) === 0 ? 'w' : 'b') : color;
+    const whiteIsCreator = creatorColor === 'w';
+    const now = this.now();
+    const iso = now.toISOString();
+    const id = randomUUID();
+    const name = user.displayName;
+    const otherName = 'En attente';
+    const chessGame = new ChessGame();
+
+    chessGame.setHeaders({
+      Event: 'Fast Chess - Groupe',
+      Site: `/groups/${groupId}`,
+      Date: pgnDate(now),
+      White: whiteIsCreator ? name : otherName,
+      Black: whiteIsCreator ? otherName : name,
+      TimeControl: timeControlLabel(control),
+      Result: '*'
+    });
+    const chess = chessGame.snapshot();
+
+    const row = this.games.create({
+      id,
+      mode: 'custom',
+      status: 'waiting',
+      roomCode: null,
+      title: null,
+      createdByUserId: user.id,
+      whiteUserId: whiteIsCreator ? user.id : null,
+      blackUserId: whiteIsCreator ? null : user.id,
+      whiteGuestId: null,
+      blackGuestId: null,
+      whiteName: whiteIsCreator ? name : otherName,
+      blackName: whiteIsCreator ? otherName : name,
+      botId: null,
+      botColor: null,
+      clockInitialMs: control.initialMs,
+      clockIncrementMs: control.incrementMs,
+      whiteMs: control.initialMs,
+      blackMs: control.initialMs,
+      turn: chess.turn,
+      fen: chess.fen,
+      pgn: chess.pgn,
+      moves: [],
+      result: '*',
+      seedGameId: null,
+      groupId,
+      groupRated: rated,
+      waitingExpiresAt: new Date(now.getTime() + 30 * 60 * 1000).toISOString(),
+      createdAt: iso,
+      updatedAt: iso,
+      startedAt: null
+    });
+
+    this.logger.info(
+      `Partie de groupe en attente creee: ${name} (${id}) dans ${groupId}`
+    );
+    return this.waitingGamePublic(row, user.id);
+  }
+
+  joinGroupGame(groupId, gameId, user) {
+    this.groupMemberOrThrow(groupId, user.id);
+    const row = this.games.findGroupWaiting(gameId, groupId);
+    if (!row) {
+      throw new ConflictError("Cette partie de groupe n'est plus en attente.");
+    }
+
+    const creatorColor = row.whiteUserId ? 'w' : 'b';
+    const creatorUserId = creatorColor === 'w' ? row.whiteUserId : row.blackUserId;
+    if (creatorUserId === user.id) {
+      throw new ConflictError('Vous êtes déjà le créateur de cette partie.');
+    }
+    if (this.hasActiveHumanGame(user.id)) {
+      throw new ConflictError('Vous avez déjà une partie en cours.');
+    }
+
+    const now = this.now().toISOString();
+    const updated = this.games.joinGroupWaiting(gameId, groupId, {
+      joinerColor: oppositeColor(creatorColor),
+      userId: user.id,
+      userName: user.displayName,
+      now
+    });
+    if (!updated) {
+      throw new ConflictError("Cette partie de groupe n'est plus en attente.");
+    }
+
+    const session = this.buildSessionFromRow(updated);
+    session.groupId = groupId;
+    session.groupRated = Boolean(updated.groupRated);
+    session.groupStatsApplied = false;
+    session.playing = false;
+    if (session.clocks) {
+      session.clocks.active = false;
+    }
+    this.sessions.set(session.id, session);
+    this.setStartTimer(session, 5 * 60 * 1000);
+    this.logger.info(`Partie de groupe demarree: ${updated.id} (${groupId})`);
+
+    return {
+      game: this.publicGame(session),
+      viewer: this.viewerForSession(session, { userId: user.id })
+    };
+  }
+
+  cancelGroupGame(groupId, gameId, user) {
+    this.groupMemberOrThrow(groupId, user.id);
+    const row = this.games.findGroupWaiting(gameId, groupId);
+    if (!row) throw new NotFoundError('Partie en attente introuvable.');
+
+    const creatorUserId = row.whiteUserId ?? row.blackUserId;
+    if (creatorUserId !== user.id) {
+      throw new ForbiddenError('Seul le créateur peut annuler cette attente.');
+    }
+
+    this.games.abortGroupWaiting(gameId, 'cancelled', this.now().toISOString());
+    this.logger.info(`Attente de groupe annulee: ${gameId} (${groupId})`);
+  }
+
+  groupHistory(groupId, userId, { limit = 20, offset = 0 } = {}) {
+    this.groupMemberOrThrow(groupId, userId);
+    const rows = this.games.listGroupHistory(groupId, { limit, offset });
+    const total = this.games.countGroupHistory(groupId);
+    const games = rows.map((row) => ({
+      id: row.id,
+      status: row.status,
+      groupRated: Boolean(row.groupRated),
+      result: row.result,
+      resultReason: row.resultReason,
+      endedAt: row.endedAt,
+      white: { name: row.whiteName, userId: row.whiteUserId },
+      black: { name: row.blackName, userId: row.blackUserId },
+      elo: {
+        whiteDelta: row.eloWhiteDelta,
+        blackDelta: row.eloBlackDelta
+      },
+      replayUrl: `/replay/${row.id}`
+    }));
+
+    return { games, total, limit, offset };
+  }
+
+  handleGroupMemberRemoval(userId, groupId) {
+    for (const session of [...this.sessions.values()]) {
+      if (session.groupId !== groupId) continue;
+      const color = this.colorForIdentity(session, { userId });
+      if (!color) continue;
+      this.abortSession(session, 'group_removed');
+    }
+
+    for (const row of this.games.listWaitingByGroupCreator(groupId, userId)) {
+      this.games.abortGroupWaiting(row.id, 'group_removed', this.now().toISOString());
+    }
+  }
+
+  handleGroupDeletion(groupId) {
+    for (const session of [...this.sessions.values()]) {
+      if (session.groupId !== groupId) continue;
+      this.abortSession(session, 'group_deleted');
     }
   }
 
@@ -1834,6 +2337,9 @@ export class GameService {
 
     clearInterval(this.clockTimer);
     this.clockTimer = null;
+    clearInterval(this.cursorTimer);
+    this.cursorTimer = null;
+    this.flushCursors();
   }
 }
 

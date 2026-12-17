@@ -8,6 +8,7 @@ data/*.db-shm
 data/*.sqlite
 data/*.sqlite-wal
 data/*.sqlite-shm
+data/lichess/
 logs/
 coverage/
 .vscode/

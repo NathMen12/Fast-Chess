@@ -13,6 +13,9 @@ le matchmaking, le classement ELO, les comptes, les amis et les invitations.
 - [Lancement](#lancement)
 - [Modes de jeu](#modes-de-jeu)
 - [Comptes et identité](#comptes-et-identité)
+- [Administration](#administration)
+- [Groupes](#groupes)
+- [Version et changelog](#version-et-changelog)
 - [Déroulement d'une partie](#déroulement-dune-partie)
 - [Classement ELO](#classement-elo)
 - [Bots](#bots)
@@ -86,6 +89,9 @@ Variables principales :
   `QUEUE_MAX_RANGE` : élargissement de la tolérance de matchmaking.
 - `BOT_WORKERS`, `BOT_MOVE_DELAY_MS`, `BOT_MAX_THINK_MS` : réglages des bots.
 - `DISPLAY_NAME_COOLDOWN_DAYS` : délai entre deux changements de nom affiché (30 par défaut).
+- `ADMIN_HANDLE`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME` : compte administrateur initial,
+  créé ou promu au démarrage. Laisser `ADMIN_HANDLE` et `ADMIN_PASSWORD` vides pour ne pas
+  configurer d'admin.
 
 ## Lancement
 
@@ -158,6 +164,60 @@ n'est modifié.
   restent les instantanés de l'époque.
 - Les parties personnalisées créent une identité invitée séparée, sans mot de passe.
   Tout invité est affiché `Anonymous Player`.
+
+## Administration
+
+- Panneau `/admin` réservé aux comptes `is_admin`, avec lien de navigation visible uniquement
+  pour les administrateurs.
+- Bootstrap au démarrage via `ADMIN_HANDLE`, `ADMIN_PASSWORD` et `ADMIN_DISPLAY_NAME` :
+  création du compte s'il manque, promotion après vérification du mot de passe si le handle
+  existe déjà, remise en service s'il a été suspendu. Le mot de passe `.env` n'est jamais
+  réappliqué à un compte existant. Si le handle existe sans correspondance de mot de passe,
+  aucun admin n'est promu et un `ALERT` est journalisé.
+- Actions : liste/recherche/filtres/pagination des utilisateurs, statistiques, suppression,
+  réinitialisation de mot de passe, suspension/réactivation et gestion des rôles admin.
+- Chaque mutation exige le mot de passe administrateur. Les actions sont journalisées en
+  `ALERT`. L'auto-action et la suppression du dernier administrateur actif sont bloquées.
+- API : `GET /api/admin/overview`, `GET /api/admin/users`,
+  `GET /api/admin/users/:id`, `DELETE /api/admin/users/:id`,
+  `POST /api/admin/users/:id/password`, `PATCH /api/admin/users/:id/status`,
+  `PATCH /api/admin/users/:id/admin`.
+
+## Groupes
+
+- `/groups` permet de créer un groupe privé ou de le rejoindre avec un code à 8 caractères.
+- Pages dédiées : `/groups/create`, `/groups/join`, `/groups/:id`, `/groups/:id/games`,
+  `/groups/:id/games/create`, `/groups/:id/games/waiting`, `/groups/:id/leaderboard`,
+  `/groups/:id/members`, `/groups/:id/history`, `/groups/:id/settings`, `/groups/:id/access`.
+- Paramètres de création : nom requis, icône facultative, description facultative, ELO initial
+  requis et facteur K requis. Le créateur devient propriétaire.
+- Les admins et le propriétaire voient le code d’invitation et peuvent le régénérer. Les comptes
+  sans compte global sont créés par un admin avec un code d’accès à 8 caractères ; ils se
+  connectent via `/login` → `J’ai un code de groupe`.
+- Les parties de groupe peuvent être classées ou amicales, avec ou sans pendule, contre un
+  joueur du groupe ou un bot. Les parties contre bot ne modifient pas l’ELO du groupe et
+  n’utilisent pas de pendule.
+- Les membres peuvent spectater les parties en cours avec les curseurs des deux joueurs, ou
+  rejoindre une partie en attente. Le plateau spectateur est orienté blanc à gauche, noir à
+  droite, avec coordonnées externes.
+- Le propriétaire peut modifier manuellement l’ELO groupe d’un membre. Les membres voient leur
+  présence en ligne. L’historique propose un replay animé avec interpolation des curseurs et
+  vitesses 0,5x/1x/2x/4x ; les curseurs sont enregistrés pour les futures parties.
+- API principales : `GET/POST /api/groups`, `POST /api/groups/join`,
+  `GET/PATCH/DELETE /api/groups/:id`, `GET /api/groups/:id/members`,
+  `GET /api/groups/:id/leaderboard`, `GET/POST /api/groups/:id/games`,
+  `POST /api/groups/:id/games/:gameId/join`, `GET /api/groups/:id/history`,
+  `POST /api/groups/:id/access`, `POST /api/groups/access/login`,
+  `GET /api/games/:id/cursors`.
+
+## Version et changelog
+
+- La version courante est affichée en bas à droite de toutes les pages et pointe vers
+  `/changelog`.
+- `package.json` et `package-lock.json` sont la source de version ; `server/data/changelog.json`
+  conserve l’historique par version.
+- À chaque évolution, incrémenter la version (après `1.0.9` → `1.1.0`) et ajouter une entrée
+  dans le changelog.
 
 ## Déroulement d'une partie
 
@@ -252,9 +312,21 @@ npm run audit
 
 L'audit vérifie l'absence d'emoji, l'absence d'écriture console directe et la présence des
 douze fichiers de pièces. Les tests couvrent le logger, la configuration, la base de données,
-les règles d'échecs, la géométrie du plateau, l'authentification, les bots, le service de
-partie, le temps réel, le matchmaking, les pendules, l'ELO, les amis, la présence et les
-invitations.
+les règles d'échecs, la géométrie du plateau, l'authentification, l'administration, les bots,
+les services de partie, le temps réel, le matchmaking, les pendules, l'ELO, les amis, la
+présence et les invitations.
+
+## Import du catalogue Lichess
+
+```text
+node scripts/import-lichess-puzzles.mjs
+node scripts/import-lichess-puzzles.mjs --file data/lichess/lichess_db_puzzle.csv.zst --dry-run
+```
+
+Le script télécharge si besoin le catalogue Lichess, le met en cache dans `data/lichess/`,
+convertit chaque position et importe jusqu'à 1000 problèmes par difficulté. Les options
+`--per-level`, `--levels`, `--file`, `--overwrite` et `--backfill` permettent de piloter l'import.
+`--backfill` met à jour les métadonnées de mat (`mate_in`, `kind`) des problèmes déjà importés.
 
 ## Organisation du projet
 
@@ -276,8 +348,8 @@ data/                   base SQLite locale
 ## API et événements temps réel
 
 L'API HTTP couvre l'authentification, le profil, les bots, les parties, les sauvegardes,
-les salles personnalisées, les amis et les invitations. Les échanges de partie passent par
-Socket.IO :
+les salles personnalisées, les amis, les invitations et l'administration. Les échanges de
+partie passent par Socket.IO :
 
 - `game:join`, `game:move`, `game:resign`, `game:cursor` du client vers le serveur.
 - `game:state`, `game:joined`, `game:clock`, `game:cursor`, `game:error` du serveur.
@@ -300,6 +372,7 @@ Toute validation de coup, de tour, de pendule, de siège et de résultat se fait
 - La déconnexion supprime le cookie de session. Le jeton JWT étant sans état, il reste valide
   jusqu'à son expiration si son porteur en conserve une copie; il n'est jamais exposé au
   JavaScript de la page.
-- Interface en français, thème clair ivoire et sauge, aucune police distante, aucun CDN.
+- Interface en français, direction éditoriale ivoire, encre verte, laiton et oxblood,
+  aucune police distante, aucun CDN.
 - Les animations respectent `prefers-reduced-motion`; les éléments masqués utilisent
   l'attribut `hidden`.

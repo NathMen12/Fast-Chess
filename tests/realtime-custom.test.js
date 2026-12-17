@@ -109,7 +109,7 @@ async function waitFor(predicate, timeout = 4000) {
   throw new Error('Condition non atteinte.');
 }
 
-test('deux joueurs jouent, echangent des curseurs et refusent un mauvais tour', async (t) => {
+test('deux joueurs jouent sans recevoir le curseur adverse et refusent un mauvais tour', async (t) => {
   const server = await setup(t);
   const alice = await register(server, 'Alice');
   const bob = await register(server, 'Bob');
@@ -160,29 +160,18 @@ test('deux joueurs jouent, echangent des curseurs et refusent un mauvais tour', 
   assert.equal(notYourTurn.ok, false);
   assert.equal(notYourTurn.code, 'illegal_move');
 
-  const cursorAtB = waitForEvent(socketB, 'game:cursor', (payload) => payload.visible === true);
+  let cursorReceived = false;
+  socketB.on('game:cursor', () => {
+    cursorReceived = true;
+  });
   socketA.volatile.emit('game:cursor', {
     gameId: game.id,
     x: 0.25,
     y: 0.75,
     visible: true
   });
-  const cursor = await cursorAtB;
-  assert.equal(cursor.color, 'w');
-  assert.equal(cursor.label, 'Alice');
-  assert.equal(cursor.x, 0.25);
-  assert.equal(cursor.y, 0.75);
-
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  const hiddenAtA = waitForEvent(socketA, 'game:cursor', (payload) => payload.visible === false);
-  socketB.volatile.emit('game:cursor', {
-    gameId: game.id,
-    x: 0.5,
-    y: 0.5,
-    visible: false
-  });
-  const hidden = await hiddenAtA;
-  assert.equal(hidden.color, 'b');
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.equal(cursorReceived, false);
 
   assert.equal(server.users.findById(alice.user.id).elo, 1200);
   assert.equal(server.users.findById(bob.user.id).elo, 1200);
@@ -288,4 +277,75 @@ test('refuse un curseur provenant d un non joueur', async (t) => {
 
   await new Promise((resolve) => setTimeout(resolve, 300));
   assert.equal(received, false);
+});
+
+test('un spectateur de groupe recoit les curseurs des deux joueurs', async (t) => {
+  const server = await setup(t);
+  const alice = await register(server, 'Alice');
+  const bob = await register(server, 'Bob');
+  const carol = await register(server, 'Carol');
+
+  const createdGroup = await request(server.baseUrl, '/api/groups', {
+    method: 'POST',
+    jar: alice.jar,
+    body: {
+      name: 'Spectateurs',
+      description: '',
+      icon: 'knight',
+      initialElo: 1400,
+      kFactor: 24
+    }
+  });
+  assert.equal(createdGroup.status, 201);
+  const group = createdGroup.data.group;
+
+  await request(server.baseUrl, '/api/groups/join', {
+    method: 'POST',
+    jar: bob.jar,
+    body: { code: group.joinCode }
+  });
+  await request(server.baseUrl, '/api/groups/join', {
+    method: 'POST',
+    jar: carol.jar,
+    body: { code: group.joinCode }
+  });
+
+  const created = await request(server.baseUrl, `/api/groups/${group.id}/games`, {
+    method: 'POST',
+    jar: alice.jar,
+    body: { opponent: 'human', rated: true, timeControl: '10+0', color: 'w' }
+  });
+  assert.equal(created.status, 201);
+  const gameId = created.data.game.id;
+
+  await request(server.baseUrl, `/api/groups/${group.id}/games/${gameId}/join`, {
+    method: 'POST',
+    jar: bob.jar
+  });
+
+  const socketA = await connect(server.baseUrl, alice.jar);
+  const socketB = await connect(server.baseUrl, bob.jar);
+  const socketC = await connect(server.baseUrl, carol.jar);
+  t.after(() => socketA.close());
+  t.after(() => socketB.close());
+  t.after(() => socketC.close());
+
+  const joinedA = await emitAck(socketA, 'game:join', { gameId });
+  const joinedB = await emitAck(socketB, 'game:join', { gameId });
+  const joinedC = await emitAck(socketC, 'game:join', { gameId });
+  assert.equal(joinedA.viewer.color, 'w');
+  assert.equal(joinedB.viewer.color, 'b');
+  assert.equal(joinedC.viewer.canSpectate, true);
+
+  const cursorAtSpectator = waitForEvent(socketC, 'game:cursor', (payload) => payload.visible === true);
+  socketA.volatile.emit('game:cursor', {
+    gameId,
+    x: 0.25,
+    y: 0.75,
+    visible: true
+  });
+  const cursor = await cursorAtSpectator;
+  assert.equal(cursor.color, 'w');
+  assert.equal(cursor.x, 0.25);
+  assert.equal(cursor.y, 0.75);
 });

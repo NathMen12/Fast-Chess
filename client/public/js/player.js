@@ -122,7 +122,7 @@ async function renderPlayer(data) {
   const rank = element('div', 'player-rank');
   rank.append(
     element('span', 'player-rank__label', 'Rang mondial'),
-    element('strong', 'player-rank__value', player.rank ? `#${player.rank}` : '-')
+    element('strong', 'player-rank__value', player.leaderboardHidden ? 'Masqué' : player.rank ? `#${player.rank}` : '-')
   );
 
   hero.append(avatar, identity, actions, rank);

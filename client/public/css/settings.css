@@ -1,10 +1,15 @@
 .settings-section {
-  max-width: 42rem;
-  padding: var(--space-5);
+  max-width: 44rem;
+  padding: clamp(var(--space-4), 4vw, var(--space-6));
+  border-top: 3px solid var(--sage-strong);
+}
+
+.settings-section + .settings-section {
+  margin-top: var(--space-4);
 }
 
 .settings-section h2 {
-  font-size: 1.35rem;
+  font-size: 1.5rem;
 }
 
 .settings-section .hint {
@@ -13,15 +18,21 @@
 }
 
 .settings-section form {
-  margin-top: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
 }
 
 .settings-danger {
-  border-color: var(--danger);
+  border-color: var(--line-strong);
+  border-top-color: var(--oxblood);
+  background:
+    linear-gradient(135deg, rgba(122, 52, 48, 0.05), transparent 55%),
+    var(--surface);
 }
 
 .settings-danger h2 {
-  color: var(--danger);
+  color: var(--oxblood);
 }
 
 @media (max-width: 520px) {

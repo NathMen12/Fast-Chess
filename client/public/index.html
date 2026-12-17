@@ -8,8 +8,8 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/layout.css">
-  <link rel="stylesheet" href="/static/css/pages.css">
   <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
 </head>
 <body>
   <header class="site-header">
@@ -35,14 +35,31 @@
 
   <main>
     <div class="container">
-      <section class="hero">
-        <span class="hero__eyebrow">Échecs en temps réel</span>
-        <h1>Fast Chess</h1>
-        <p class="hero__lead">
-          Trois façons de jouer, un serveur qui arbitre chaque coup. Progressez contre des bots,
-          affrontez d'autres joueurs en partie classée ou invitez un adversaire avec un simple lien.
-        </p>
-      </section>
+      <div class="home-hero">
+        <section class="hero">
+          <span class="hero__eyebrow">Club d'échecs en ligne</span>
+          <h1>Fast Chess</h1>
+          <p class="hero__lead">
+            Trois façons de jouer, un seul arbitre : le serveur. Progressez contre des bots,
+            affrontez un joueur de votre niveau ou ouvrez une table privée avec un simple lien.
+          </p>
+          <div class="hero__actions">
+            <a class="button" href="/training">Commencer une partie</a>
+            <a class="button button--ghost" href="/leaderboard">Voir le classement</a>
+          </div>
+        </section>
+
+        <div class="hero-board" aria-hidden="true">
+          <div class="hero-board__plate">
+            <div class="hero-board__surface">
+              <img class="hero-board__piece hero-board__piece--white" src="/assets/w_Knight.png" alt="">
+              <img class="hero-board__piece hero-board__piece--black" src="/assets/b_King.png" alt="">
+              <span class="hero-board__coord">c4</span>
+            </div>
+          </div>
+          <span class="hero-board__note">Trait aux blancs</span>
+        </div>
+      </div>
 
       <section class="modes" aria-label="Modes de jeu">
         <article class="card mode-card">

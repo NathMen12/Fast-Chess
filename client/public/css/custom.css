@@ -1,25 +1,31 @@
 .custom-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5);
+  gap: var(--space-4);
   align-items: start;
 }
 
 .custom-card {
-  padding: var(--space-5);
+  padding: clamp(var(--space-4), 4vw, var(--space-6));
+  border-top: 4px solid var(--sage-strong);
+}
+
+.custom-card:nth-child(2) {
+  border-top-color: var(--brass);
 }
 
 .custom-card h2 {
-  font-size: 1.4rem;
+  font-size: 1.7rem;
 }
 
 .custom-card h3 {
-  font-size: 1rem;
+  margin-bottom: var(--space-2);
+  color: var(--ink-muted);
   font-family: var(--font-body);
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--ink-soft);
 }
 
 .invite-steps {
@@ -30,8 +36,9 @@
 
 .invite-steps ol {
   margin: 0;
+  padding-left: 1.2rem;
   color: var(--ink-soft);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
 }
 
 .invite-steps li {
@@ -40,8 +47,8 @@
 
 .room-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
-  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+  gap: var(--space-4);
   align-items: start;
 }
 
@@ -51,17 +58,17 @@
 }
 
 .room-card {
-  padding: var(--space-5);
+  padding: clamp(var(--space-4), 4vw, var(--space-5));
 }
 
 .room-card h2 {
-  font-size: 1.4rem;
+  font-size: 1.55rem;
 }
 
 .room-players {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  border-top: 1px solid var(--line);
   margin-bottom: var(--space-4);
 }
 
@@ -70,16 +77,17 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-strong);
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--line);
+  background: transparent;
 }
 
 .room-player--waiting {
-  border-style: dashed;
-  background: var(--paper);
   color: var(--ink-muted);
+}
+
+.room-player--waiting strong {
+  font-weight: 500;
 }
 
 .room-actions {
@@ -89,35 +97,62 @@
 .room-note {
   margin: 0;
   padding: var(--space-3);
-  border-left: 3px solid var(--sage);
-  background: var(--sage-soft);
-  color: var(--sage-strong);
-  font-size: 0.9rem;
+  border-left: 4px solid var(--brass);
+  background: var(--brass-soft);
+  color: var(--ink);
+  font-size: 0.88rem;
   font-weight: 600;
 }
 
 .invite-box {
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
+  position: relative;
+  margin-top: var(--space-5);
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  border: 1px dashed var(--line-strong);
+  background:
+    linear-gradient(135deg, rgba(173, 135, 83, 0.1), transparent 55%),
+    var(--paper);
+}
+
+.invite-box::before,
+.invite-box::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  transform: translateY(-50%);
+}
+
+.invite-box::before {
+  left: -10px;
+}
+
+.invite-box::after {
+  right: -10px;
 }
 
 .invite-box__label {
   display: block;
   margin-bottom: var(--space-1);
   color: var(--ink-muted);
-  font-size: 0.74rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 .invite-box__code {
   display: block;
   margin-bottom: var(--space-4);
-  font-family: var(--font-mono);
-  font-size: 2rem;
-  letter-spacing: 0.22em;
   color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  line-height: 1;
+  letter-spacing: 0.24em;
 }
 
 .invite-copy {
@@ -135,7 +170,7 @@
   background: var(--surface-strong);
   color: var(--ink-soft);
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.74rem;
 }
 
 .settings-row {
@@ -145,7 +180,7 @@
   gap: var(--space-3);
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--line);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
 }
 
 .settings-row:last-child {
@@ -154,8 +189,10 @@
 
 .settings-row__label {
   color: var(--ink-muted);
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .room-settings-form .field:last-of-type {

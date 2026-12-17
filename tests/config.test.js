@@ -17,6 +17,12 @@ test('charge une configuration valide avec les valeurs par defaut', () => {
   assert.equal(config.bots.workers, 2);
   assert.equal(config.bots.moveDelayMs, 450);
   assert.equal(config.bots.maxThinkMs, 900);
+  assert.equal(config.puzzles.generationEnabled, false);
+  assert.equal(config.puzzles.reservePerLevel, 1000);
+  assert.equal(config.puzzles.generationIntervalMs, 45000);
+  assert.equal(config.puzzles.generationBatchSize, 10);
+  assert.equal(config.puzzles.generationAttempts, 400);
+  assert.equal(config.puzzles.generationTimeoutMs, 8000);
   assert.equal(config.displayNameCooldownDays, 30);
   assert.equal(config.cookieSecure, false);
   assert.equal(config.trustProxy, false);
@@ -57,4 +63,39 @@ test('refuse une fourchette de matchmaking incoherente', () => {
 
 test('refuse un environnement inconnu', () => {
   assert.throws(() => loadConfig(baseEnv({ NODE_ENV: 'preview' })), ConfigError);
+});
+
+test('charge la configuration administrateur depuis le .env', () => {
+  const config = loadConfig(
+    baseEnv({
+      ADMIN_HANDLE: '@RootAdmin',
+      ADMIN_PASSWORD: 'motdepasse-admin',
+      ADMIN_DISPLAY_NAME: 'Root Admin'
+    })
+  );
+
+  assert.equal(config.admin.handle, 'rootadmin');
+  assert.equal(config.admin.password, 'motdepasse-admin');
+  assert.equal(config.admin.displayName, 'Root Admin');
+});
+
+test('refuse une configuration administrateur incomplete', () => {
+  assert.throws(
+    () => loadConfig(baseEnv({ ADMIN_HANDLE: 'root' })),
+    ConfigError
+  );
+  assert.throws(
+    () => loadConfig(baseEnv({ ADMIN_PASSWORD: 'motdepasse-admin' })),
+    ConfigError
+  );
+  assert.throws(
+    () =>
+      loadConfig(
+        baseEnv({
+          ADMIN_HANDLE: 'x',
+          ADMIN_PASSWORD: 'motdepasse-admin'
+        })
+      ),
+    ConfigError
+  );
 });

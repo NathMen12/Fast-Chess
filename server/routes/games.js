@@ -2,8 +2,9 @@ import { Router } from 'express';
 import { listBotDefinitions } from '../bots/definitions.js';
 import {
   requestIdentity,
+  rejectGroupOnly,
+  requireGlobalUser,
   requireIdentity,
-  requireUser,
   ensureGuestIdentity
 } from '../auth/middleware.js';
 import { listTimeControls } from '../game/time-controls.js';
@@ -37,7 +38,7 @@ export function createGamesRouter({ config, gameService, logger }) {
     res.json({ controls: listTimeControls() });
   });
 
-  router.post('/games/bot', requireUser, async (req, res) => {
+  router.post('/games/bot', requireGlobalUser, async (req, res) => {
     const body = readObjectBody(req.body);
     const botId = typeof body.botId === 'string' ? body.botId.trim() : '';
     if (!botId) {
@@ -59,7 +60,7 @@ export function createGamesRouter({ config, gameService, logger }) {
     });
   });
 
-  router.post('/games/:id/resume', requireUser, async (req, res) => {
+  router.post('/games/:id/resume', requireGlobalUser, async (req, res) => {
     const game = gameService.resumeBotGame(req.user, req.params.id);
     const viewer = gameService.viewerForGame(game.id, requestIdentity(req));
 
@@ -73,6 +74,13 @@ export function createGamesRouter({ config, gameService, logger }) {
     );
     res.json({ game, viewer });
   });
+
+  router.get('/games/:id/cursors', requireIdentity, (req, res) => {
+    const cursors = gameService.getCursors(req.params.id, requestIdentity(req));
+    res.json({ cursors });
+  });
+
+  router.use('/custom-games', rejectGroupOnly);
 
   router.post('/custom-games', (req, res) => {
     const identity = ensureIdentity(req, res, config);
@@ -128,22 +136,22 @@ export function createGamesRouter({ config, gameService, logger }) {
     });
   });
 
-  router.get('/saved-games', requireUser, (req, res) => {
+  router.get('/saved-games', requireGlobalUser, (req, res) => {
     res.json({ games: gameService.listSavedGames(req.user.id) });
   });
 
-  router.patch('/saved-games/:id', requireUser, (req, res) => {
+  router.patch('/saved-games/:id', requireGlobalUser, (req, res) => {
     const body = readObjectBody(req.body);
     const updated = gameService.renameSavedGame(req.user.id, req.params.id, body.title);
     res.json({ game: { id: updated.id, title: updated.title } });
   });
 
-  router.delete('/saved-games/:id', requireUser, (req, res) => {
+  router.delete('/saved-games/:id', requireGlobalUser, (req, res) => {
     gameService.deleteSavedGame(req.user.id, req.params.id);
     res.status(204).end();
   });
 
-  router.get('/me/games', requireUser, (req, res) => {
+  router.get('/me/games', requireGlobalUser, (req, res) => {
     const result = gameService.history(req.user.id, {
       limit: req.query.limit,
       offset: req.query.offset

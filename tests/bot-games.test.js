@@ -52,7 +52,7 @@ test('cree une partie de bot, la relit et la reprend', async (t) => {
   assert.equal(created.status, 201);
   assert.equal(created.data.game.mode, 'bot');
   assert.equal(created.data.game.status, 'active');
-  assert.deepEqual(created.data.viewer, { color: 'w', isPlayer: true });
+  assert.deepEqual(created.data.viewer, { color: 'w', isPlayer: true, canSpectate: false });
   assert.equal(created.data.url, `/game/${created.data.game.id}`);
 
   const gameId = created.data.game.id;

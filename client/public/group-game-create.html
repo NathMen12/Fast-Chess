@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Créer une partie - Fast Chess</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/groups.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand__name">Fast Chess</span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul class="site-nav__list">
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/training">Entraînement</a></li>
+          <li><a href="/ranked">Classé</a></li>
+          <li><a href="/custom">Personnalisée</a></li>
+        </ul>
+        <div class="site-nav__actions" id="account-slot"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container group-form-page">
+      <a class="back-link" id="group-game-back" href="/groups">Retour au groupe</a>
+      <section class="card group-form-card">
+        <span class="hero__eyebrow">Nouvelle partie</span>
+        <h1>Créer une partie</h1>
+        <p class="hint" id="group-game-group-name">Chargement du groupe...</p>
+
+        <form id="group-game-create-form" novalidate>
+          <div class="field">
+            <label for="game-opponent">Adversaire</label>
+            <select id="game-opponent" name="opponent">
+              <option value="human">Membre du groupe</option>
+              <option value="bot">Bot</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="game-rated">Type de partie</label>
+            <select id="game-rated" name="rated">
+              <option value="true">Classée (ELO groupe)</option>
+              <option value="false">Amicale</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="game-time-control">Cadence</label>
+            <select id="game-time-control" name="timeControl">
+              <option value="none">Sans pendule</option>
+              <option value="5+0">5 min</option>
+              <option value="10+0">10 min</option>
+              <option value="15+10">15 min + 10 s</option>
+              <option value="30+0">30 min</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="game-color">Couleur</label>
+            <select id="game-color" name="color">
+              <option value="w">Blancs</option>
+              <option value="b">Noirs</option>
+              <option value="random">Aléatoire</option>
+            </select>
+          </div>
+
+          <div class="field" id="game-bot-field" hidden>
+            <label for="game-bot">Bot</label>
+            <select id="game-bot" name="botId"></select>
+          </div>
+
+          <p id="group-game-message" class="form-message" role="alert" tabindex="-1" hidden></p>
+          <button class="button" type="submit" id="group-game-submit">Créer la partie</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>Fast Chess</span>
+      <span>Groupes privés</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/js/ui.js"></script>
+  <script type="module" src="/static/js/group-game-create.js"></script>
+</body>
+</html>
