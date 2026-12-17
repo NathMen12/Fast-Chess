@@ -9,6 +9,7 @@ import {
 } from '../auth/middleware.js';
 import { listTimeControls } from '../game/time-controls.js';
 import { AppError } from '../utils/errors.js';
+import { createRateLimiter } from '../utils/rate-limit.js';
 
 const BOT_COLORS = new Set(['w', 'b', 'random']);
 const CUSTOM_COLORS = new Set(['w', 'b', 'random']);
@@ -29,6 +30,13 @@ function ensureIdentity(req, res, config) {
 
 export function createGamesRouter({ config, gameService, logger }) {
   const router = Router();
+
+  const customRoomLimiter = createRateLimiter({
+    windowMs: 10 * 60 * 1000,
+    max: 60,
+    message: 'Trop de salles personnalisées créées. Patientez un instant.',
+    logger
+  });
 
   router.get('/bots', (req, res) => {
     res.json({ bots: listBotDefinitions() });
@@ -82,7 +90,7 @@ export function createGamesRouter({ config, gameService, logger }) {
 
   router.use('/custom-games', rejectGroupOnly);
 
-  router.post('/custom-games', (req, res) => {
+  router.post('/custom-games', customRoomLimiter, (req, res) => {
     const identity = ensureIdentity(req, res, config);
     const body = readObjectBody(req.body);
     const color = body.color ?? 'w';

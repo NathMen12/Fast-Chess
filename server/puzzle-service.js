@@ -473,7 +473,11 @@ export class PuzzleService {
 
   canAccessPuzzle(puzzle, identity) {
     if (!puzzle) return false;
-    if (puzzle.visibility === 'public') return true;
+    if (puzzle.visibility === 'public') {
+      if (!identity?.isGroupOnly) return true;
+      if (!identity.userId) return false;
+      return Boolean(this.groups.hasPublicPuzzleAccess?.(identity.userId));
+    }
     if (!identity?.userId) return false;
     if (!puzzle.groupId) return false;
     return Boolean(this.groups.findMember(puzzle.groupId, identity.userId));
@@ -678,11 +682,12 @@ export class PuzzleService {
 
   chainPoolForDaily() {
     const rows = this.puzzles.list({ source: 'builtin' }).map(mapPuzzle);
-    const aggregates = this.puzzles.aggregateAttemptsByPuzzle?.() ?? {};
-    return rows.map((puzzle) => ({
-      puzzle,
-      quality: this.qualityScore(puzzle.id, aggregates)
-    })).filter((entry) => entry.quality.score > -40);
+    return rows
+      .filter((puzzle) => puzzle.visibility === 'public')
+      .map((puzzle) => ({
+        puzzle,
+        quality: { score: 0 }
+      }));
   }
 
   dailyChallenge(identity = null) {
@@ -733,13 +738,16 @@ export class PuzzleService {
     const filters = {};
     if (level && LEVEL_SET.has(level)) filters.level = level;
     if (source && ['builtin', 'user'].includes(source)) filters.source = source;
-    if (groupId) filters.groupId = groupId;
+    if (groupId !== null && groupId !== undefined && groupId !== '') {
+      const normalized = String(groupId).trim();
+      if (!normalized) return [];
+      filters.groupId = normalized;
+    }
 
     const rows = this.puzzles.list(filters);
-    let puzzles = rows.map(mapPuzzle);
-    if (!groupId) {
-      puzzles = puzzles.filter((puzzle) => this.canAccessPuzzle(puzzle, identity));
-    }
+    const puzzles = rows
+      .map(mapPuzzle)
+      .filter((puzzle) => this.canAccessPuzzle(puzzle, identity));
     const levelOrder = new Map(PUZZLE_LEVELS.map((level, index) => [level, index]));
     puzzles.sort((a, b) => (levelOrder.get(a.level) - levelOrder.get(b.level)) || String(a.title).localeCompare(String(b.title)));
     return puzzles.map((puzzle) => this.puzzlePublic(puzzle, identity));
@@ -772,6 +780,9 @@ export class PuzzleService {
   createPuzzle(user, bodyInput) {
     if (!user) {
       throw new ForbiddenError('Un compte est requis pour créer un problème.');
+    }
+    if (user.isGroupOnly) {
+      throw new ForbiddenError('Ce compte est limité à son groupe.');
     }
 
     const body = readObjectBody(bodyInput);
@@ -924,7 +935,7 @@ export class PuzzleService {
     }
 
     const ply = attempt.moves.filter((move) => move.owner === 'player').length;
-    const playerPlyIndex = Math.floor(ply / 2);
+    const playerPlyIndex = ply;
     const expectedPlayer = puzzle.solution[playerPlyIndex * 2];
     const currentFen = (() => {
       try {
@@ -1013,6 +1024,23 @@ export class PuzzleService {
     attempt.moves = [...attempt.moves, { owner: 'opponent', uci: reply }];
     attempt.updatedAt = now;
     nextFen = this.applyUciSequence(puzzle.fen, attempt.moves.map((move) => move.uci));
+
+    if (replyIndex + 1 >= puzzle.solution.length) {
+      attempt.status = 'solved';
+      attempt.attempts = (attempt.attempts ?? 0) + 1;
+      attempt.completedAt = now;
+      if (counted && attempt.id) this.puzzles.updateAttempt(attempt.id, attempt);
+      return {
+        puzzle: this.puzzlePublic(puzzle, identity, { includeSolution: true }),
+        attempt,
+        status: 'solved',
+        counted,
+        reply,
+        fen: nextFen,
+        message: 'Problème réussi.'
+      };
+    }
+
     if (counted && attempt.id) this.puzzles.updateAttempt(attempt.id, attempt);
 
     return {
@@ -1172,17 +1200,27 @@ export class PuzzleService {
     };
   }
 
-  listGroupPuzzles(groupId, user) {
+  listGroupPuzzles(groupId, user, { includePublic = false } = {}) {
     const group = this.groups.findById(groupId);
     if (!group) throw new NotFoundError('Groupe introuvable.');
     const member = this.groups.findMember(groupId, user.id);
     if (!member) throw new ForbiddenError('Vous n’êtes pas membre de ce groupe.');
 
-    const rows = this.puzzles.list({ groupId }).map(mapPuzzle);
+    let rows = this.puzzles.list({ groupId }).map(mapPuzzle);
+    if (includePublic && group.allowPublicPuzzles) {
+      const publicRows = this.puzzles
+        .list({ source: 'builtin' })
+        .map(mapPuzzle)
+        .filter((puzzle) => puzzle.visibility === 'public' && !puzzle.groupId);
+      rows = [...rows, ...publicRows];
+    }
     return rows.map((puzzle) => {
       const attempt = mapAttempt(this.puzzles.findBestAttemptForUser(puzzle.id, user.id));
       return {
-        ...this.puzzlePublic(puzzle, { userId: user.id }),
+        ...this.puzzlePublic(puzzle, {
+          userId: user.id,
+          isGroupOnly: Boolean(user.isGroupOnly)
+        }),
         myStatus: attempt?.status ?? 'not_started',
         myAttempts: attempt?.attempts ?? 0
       };

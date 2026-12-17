@@ -16,7 +16,9 @@ export function createPlayersRouter({ users, leaderboard }) {
       throw new NotFoundError('Joueur introuvable.');
     }
 
-    const stats = leaderboard.forUser(user.id);
+    const stats = leaderboard.forProfile
+      ? leaderboard.forProfile(user.id)
+      : leaderboard.forUser(user.id);
     const recentGames = leaderboard.recentRanked(user.id, 10);
 
     res.json({

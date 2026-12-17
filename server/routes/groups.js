@@ -14,8 +14,12 @@ function readObjectBody(body) {
 }
 
 function readId(value) {
-  const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0) {
+  const raw = String(value ?? '');
+  if (!/^\d+$/.test(raw)) {
+    throw new AppError('Identifiant invalide.', { status: 400, code: 'invalid_id' });
+  }
+  const id = Number(raw);
+  if (!Number.isSafeInteger(id) || id <= 0) {
     throw new AppError('Identifiant invalide.', { status: 400, code: 'invalid_id' });
   }
   return id;
@@ -127,7 +131,10 @@ export function createGroupsRouter({
   });
 
   router.get('/:id/puzzles', requireUser, async (req, res) => {
-    res.json({ puzzles: puzzleService.listGroupPuzzles(req.params.id, req.user) });
+    const includePublic = req.query.includePublic === '1' || req.query.includePublic === 'true';
+    res.json({
+      puzzles: puzzleService.listGroupPuzzles(req.params.id, req.user, { includePublic })
+    });
   });
 
   router.get('/:id/games', requireUser, async (req, res) => {
@@ -136,10 +143,11 @@ export function createGroupsRouter({
   });
 
   router.post('/:id/games', requireUser, mutationLimiter, async (req, res) => {
-    const game = await gameService.createGroupGame(req.params.id, req.user, req.body);
+    const body = readObjectBody(req.body);
+    const game = await gameService.createGroupGame(req.params.id, req.user, body);
     const url =
       game.status === 'waiting'
-        ? `/groups/${req.params.id}?tab=games`
+        ? `/groups/${req.params.id}/games`
         : `/game/${game.id}`;
     res.status(201).json({ game, url });
   });
@@ -217,12 +225,12 @@ export function createGroupsRouter({
 
   router.post(
     '/:id/icon',
+    requireUser,
+    mutationLimiter,
     express.raw({
       type: ['image/png', 'image/jpeg', 'image/webp'],
       limit: '300kb'
     }),
-    requireUser,
-    mutationLimiter,
     async (req, res) => {
       const contentType = String(req.headers['content-type'] ?? '')
         .split(';')[0]

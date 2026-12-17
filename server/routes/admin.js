@@ -95,7 +95,7 @@ export function createAdminRouter({
   router.get('/users/:id', (req, res) => {
     const id = readId(req.params.id);
     const user = admin.findById(id);
-    if (!user) throw new NotFoundError('Utilisateur introuvable.');
+    if (!user || user.isGroupOnly) throw new NotFoundError('Utilisateur introuvable.');
 
     res.json({ user: publicUser(user, presence.isOnline(id)) });
   });

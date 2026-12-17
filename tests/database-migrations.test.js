@@ -30,7 +30,7 @@ test('applique les migrations et reste idempotent', () => {
 
   try {
     const first = openDatabase({ config, logger: silentLogger() });
-    assert.equal(first.pragma('user_version', { simple: true }), 9);
+    assert.equal(first.pragma('user_version', { simple: true }), 10);
     assert.ok(
       first.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'games'").get()
     );
@@ -66,7 +66,7 @@ assert.ok(
     first.close();
 
     const second = openDatabase({ config, logger: silentLogger() });
-    assert.equal(second.pragma('user_version', { simple: true }), 9);
+    assert.equal(second.pragma('user_version', { simple: true }), 10);
     assert.equal(second.prepare('SELECT COUNT(*) AS total FROM users').get().total, 1);
     second.close();
 
@@ -109,7 +109,7 @@ test('migre un compte existant vers handle minuscule et nom affiche', () => {
     legacy.close();
 
     const migrated = openDatabase({ config, logger: silentLogger() });
-    assert.equal(migrated.pragma('user_version', { simple: true }), 9);
+    assert.equal(migrated.pragma('user_version', { simple: true }), 10);
 
     const row = migrated
       .prepare('SELECT username, display_name, session_version FROM users WHERE id = 1')

@@ -16,8 +16,10 @@ export function calculateElo({ whiteElo, blackElo, result, kFactor = 32 }) {
   }
 
   const expectedWhite = expectedScore(whiteElo, blackElo);
-  const whiteDelta = Math.round(kFactor * (whiteScore - expectedWhite)) || 0;
-  const blackDelta = whiteDelta === 0 ? 0 : -whiteDelta;
+  let whiteDelta = Math.round(kFactor * (whiteScore - expectedWhite)) || 0;
+  let blackDelta = whiteDelta === 0 ? 0 : -whiteDelta;
+  if (whiteElo + whiteDelta < 0) whiteDelta = -whiteElo;
+  if (blackElo + blackDelta < 0) blackDelta = -blackElo;
 
   return {
     whiteDelta,

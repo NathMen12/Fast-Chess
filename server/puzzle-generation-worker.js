@@ -50,6 +50,11 @@ parentPort.on('message', (message) => {
     for (const fen of ordered) {
       if (seen.has(fen)) continue;
       seen.add(fen);
+      try {
+        if (new Chess(fen).isGameOver()) continue;
+      } catch {
+        continue;
+      }
       candidates.push(fen);
       if (candidates.length >= maxAttempts) break;
     }
@@ -79,7 +84,8 @@ parentPort.on('message', (message) => {
         solution: analysis.line,
         level: analysis.level,
         theme: analysis.theme,
-        kind: analysis.kind
+        kind: analysis.kind,
+        mateIn: analysis.mateIn ?? null
       });
       if (found.length >= (task?.limit ?? 1)) break;
     }

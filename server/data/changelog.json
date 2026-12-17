@@ -1,5 +1,39 @@
 [
   {
+    "version": "1.2.6",
+    "date": "2026-12-17",
+    "title": "Sécurité, stabilité et fiabilité",
+    "added": [
+      "Paramètre de groupe allowPublicPuzzles permettant aux comptes de groupe d’ouvrir les problèmes publics depuis l’interface du groupe.",
+      "Variable d’environnement TRUST_PROXY pour définir les proxies de confiance.",
+      "Tests de non-régression sur les accès aux problèmes de groupe, les solutions multi-coups, les attentes expirées et le classement."
+    ],
+    "improved": [
+      "Les statistiques de groupe ne comptent plus que les parties humaines.",
+      "Les curseurs ne sont enregistrés que pour les parties de groupe et les 6000 plus récents sont conservés.",
+      "Les sessions terminées, les salles expirées et les curseurs sont nettoyés de la mémoire.",
+      "Les sockets des comptes suspendus, supprimés ou retirés d’un groupe sont déconnectés immédiatement.",
+      "Les coups de bot en cours sont annulés proprement et la file du pool de bots est bornée.",
+      "Le nom du créateur d’une salle personnalisée est identifié par son siège plutôt que par son nom."
+    ],
+    "fixed": [
+      "Fuite d’autorisation sur la liste des problèmes d’un groupe.",
+      "Solutions multi-coups et gains matériels terminés correctement côté serveur.",
+      "Palette de l’éditeur de problèmes produisant une position FEN invalide.",
+      "Générateur de problèmes capable de produire les cinq niveaux et calcul du gain matériel corrigé.",
+      "Import Lichess protégé contre l’élagage des problèmes importés.",
+      "Redirection ouverte via le paramètre next de connexion.",
+      "Redirection des comptes de groupe vers leurs problèmes et blocage des problèmes publics par défaut.",
+      "Demandes d’amis et actions d’administration refusées sur les comptes de groupe.",
+      "Statistiques réelles des profils masqués, total de recherche du classement et rafraîchissement après changement de nom.",
+      "Attentes de groupe expirées non rejoignables, codes de salle uniques après redémarrage et validation stricte des parties de groupe.",
+      "Suppression d’un propriétaire de groupe avec arrêt des parties et suppression des accès de groupe.",
+      "Message corrompu d’accès à une partie, statistiques de groupe, reprise des essais en cours et interface du groupe.",
+      "Limite de débit purgée, recherche amis échappée et proxy de confiance configurable.",
+      "Défi quotidien stable sur la journée et suppression des problèmes de bot des statistiques de groupe."
+    ]
+  },
+  {
     "version": "1.2.5",
     "date": "2026-12-16",
     "title": "Objectif visible et navigation corrigée",

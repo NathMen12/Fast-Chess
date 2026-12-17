@@ -13,7 +13,8 @@ export class AccountService {
     notifications,
     users,
     config,
-    presence
+    presence,
+    groups
   }) {
     this.logger = logger;
     this.gameService = gameService;
@@ -23,6 +24,7 @@ export class AccountService {
     this.users = users;
     this.config = config;
     this.presence = presence;
+    this.groups = groups ?? null;
     this.accounts = createAccountRepository(db);
     this.mutationQueue = Promise.resolve();
   }
@@ -45,10 +47,20 @@ export class AccountService {
 
   purgeAccount(user) {
     this.gameService.handleAccountDeletion(user.id);
+    const ownedGroups = this.groups?.listOwnedIds(user.id) ?? [];
+    for (const groupId of ownedGroups) {
+      const members = this.groups.listMembers(groupId);
+      this.gameService.handleGroupDeletion(groupId);
+      for (const member of members) {
+        if (!member.isGroupOnly) continue;
+        this.notifications.disconnectUser(member.userId, 'session:expired', {});
+        this.users.delete(member.userId);
+      }
+    }
     this.matchmaking.removeUser(user.id);
     this.inviteService.cancelForUser(user.id);
     this.accounts.deleteAccount(user.id);
-    this.notifications.toUser(user.id, 'account:deleted', {});
+    this.notifications.disconnectUser(user.id, 'account:deleted', {});
   }
 
   async deleteAccount(user, password) {
@@ -60,8 +72,10 @@ export class AccountService {
       throw new UnauthorizedError('Mot de passe incorrect.');
     }
 
-    this.purgeAccount(user);
-    this.logger.alert(`Compte supprime: ${user.displayName} (@${user.handle})`);
+    return this.enqueue(() => {
+      this.purgeAccount(user);
+      this.logger.alert(`Compte supprime: ${user.displayName} (@${user.handle})`);
+    });
   }
 
   async deleteUserByAdmin(admin, targetId, password) {
@@ -97,11 +111,11 @@ export class AccountService {
     return this.enqueue(async () => {
       const target = this.users.findById(targetId);
       if (!target) throw new NotFoundError('Utilisateur introuvable.');
-      this.assertSelfAction(admin, target);
+      this.assertSafeTarget(admin, target);
 
       const passwordHash = await hashPassword(nextPassword, this.config.bcryptRounds);
       const updated = this.users.updatePassword(target.id, passwordHash);
-      this.notifications.toUser(target.id, 'session:expired', {});
+      this.notifications.disconnectUser(target.id, 'session:expired', {});
       this.logger.alert(
         `Administrateur ${admin.displayName} (@${admin.handle}) a reinitialise le mot de passe de ${target.displayName} (@${target.handle})`
       );
@@ -119,7 +133,7 @@ export class AccountService {
     return this.enqueue(() => {
       const target = this.users.findById(targetId);
       if (!target) throw new NotFoundError('Utilisateur introuvable.');
-      this.assertSelfAction(admin, target);
+      this.assertSafeTarget(admin, target);
 
       if (
         status === 'suspended' &&
@@ -141,8 +155,7 @@ export class AccountService {
         this.gameService.handleAccountSuspension(target.id);
         this.matchmaking.removeUser(target.id);
         this.inviteService.cancelForUser(target.id);
-        this.presence.removeUser(target.id);
-        this.notifications.toUser(target.id, 'account:suspended', { reason: reason ?? null });
+        this.notifications.disconnectUser(target.id, 'account:suspended', { reason: reason ?? null });
       }
 
       return updated;
@@ -155,7 +168,7 @@ export class AccountService {
     return this.enqueue(() => {
       const target = this.users.findById(targetId);
       if (!target) throw new NotFoundError('Utilisateur introuvable.');
-      this.assertSelfAction(admin, target);
+      this.assertSafeTarget(admin, target);
 
       if (
         !isAdmin &&
@@ -185,7 +198,14 @@ export class AccountService {
     }
   }
 
+  assertGlobalTarget(target) {
+    if (target.isGroupOnly) {
+      throw new NotFoundError('Utilisateur introuvable.');
+    }
+  }
+
   assertSafeTarget(admin, target) {
     this.assertSelfAction(admin, target);
+    this.assertGlobalTarget(target);
   }
 }

@@ -7,9 +7,25 @@ export function createRateLimiter({
   logger
 }) {
   const entries = new Map();
+  const maxEntries = 5000;
+  let nextSweepAt = 0;
+
+  function sweep(currentTime) {
+    if (currentTime < nextSweepAt) return;
+    nextSweepAt = currentTime + windowMs;
+    for (const [key, entry] of entries) {
+      if (entry.resetAt <= currentTime) entries.delete(key);
+    }
+    while (entries.size >= maxEntries) {
+      const oldest = entries.keys().next().value;
+      if (oldest === undefined) break;
+      entries.delete(oldest);
+    }
+  }
 
   function middleware(req, res, next) {
     const currentTime = now();
+    sweep(currentTime);
     const identity = key(req) || 'inconnu';
     let entry = entries.get(identity);
 

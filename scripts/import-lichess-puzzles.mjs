@@ -384,7 +384,6 @@ async function main() {
     const remaining = needed.get(candidate.level) ?? 0;
     if (remaining <= 0 || inserted[candidate.level] >= remaining) continue;
     if (seenFen.has(candidate.fen)) continue;
-    seenFen.add(candidate.fen);
     if (puzzles.existsByFen(candidate.fen)) continue;
     if (puzzles.findByExternalId(candidate.externalId)) continue;
 
@@ -398,6 +397,7 @@ async function main() {
       rejected += 1;
       continue;
     }
+    seenFen.add(candidate.fen);
 
     const targetLevel = validated.level;
     const targetRemaining = needed.get(targetLevel) ?? 0;

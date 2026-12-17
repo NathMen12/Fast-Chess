@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { api, loginUrlForCurrentPage } from './api.js';
 import {
   clearFormMessage,
   confirmAction,
@@ -29,7 +29,8 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 
 function sectionFromPath() {
   const parts = window.location.pathname.split('/').filter(Boolean);
-  const section = parts[2] ?? 'dashboard';
+  const queryTab = new URLSearchParams(window.location.search).get('tab');
+  const section = parts[2] ?? queryTab ?? 'dashboard';
   if (section === 'games' && parts[3] === 'waiting') return 'waiting';
   if (['dashboard', 'games', 'waiting', 'leaderboard', 'members', 'history', 'settings', 'access', 'puzzles'].includes(section)) {
     return section;
@@ -447,8 +448,10 @@ async function renderHistory(token = sectionToken) {
   } else {
     for (const game of games) {
       const item = element('article', 'group-timeline__item');
-      const outcome =
-        game.result === '1/2-1/2'
+      const aborted = game.status === 'aborted' || game.result === '*';
+      const outcome = aborted
+        ? 'Annulée'
+        : game.result === '1/2-1/2'
           ? 'Nulle'
           : (game.white.userId === currentUser?.id && game.result === '1-0') ||
               (game.black.userId === currentUser?.id && game.result === '0-1')
@@ -469,12 +472,17 @@ async function renderHistory(token = sectionToken) {
         element(
           'span',
           'group-timeline__meta',
-          `${game.result} · ${game.groupRated ? 'Classée' : 'Amicale'}`
+          aborted
+            ? 'Partie annulée'
+            : `${game.result} · ${game.groupRated ? 'Classée' : 'Amicale'}`
         )
       );
-      const replay = element('a', 'button button--ghost button--small', 'Rejouer');
-      replay.href = game.replayUrl;
-      item.append(head, body, replay);
+      item.append(head, body);
+      if (!aborted) {
+        const replay = element('a', 'button button--ghost button--small', 'Rejouer');
+        replay.href = game.replayUrl;
+        item.append(replay);
+      }
       timeline.append(item);
     }
   }
@@ -498,12 +506,17 @@ const PUZZLE_STATUS_LABELS = {
 };
 
 async function renderPuzzles(token = sectionToken) {
-  content.replaceChildren();
   const toolbar = element('div', 'group-toolbar');
-  const create = element('a', 'button', 'Créer un problème');
-  create.href = `/problems/create?groupId=${encodeURIComponent(groupId)}`;
-  toolbar.append(create);
-  content.append(toolbar);
+  if (!currentUser?.isGroupOnly) {
+    const create = element('a', 'button', 'Créer un problème');
+    create.href = `/problems/create?groupId=${encodeURIComponent(groupId)}`;
+    toolbar.append(create);
+  }
+  if (group.allowPublicPuzzles) {
+    const publicLink = element('a', 'button button--ghost', 'Problèmes publics');
+    publicLink.href = '/problems';
+    toolbar.append(publicLink);
+  }
 
   const data = await api(`/api/groups/${groupId}/puzzles`);
   if (token !== sectionToken) return;
@@ -528,7 +541,7 @@ async function renderPuzzles(token = sectionToken) {
 
     const badge = element('span', `group-badge${puzzle.myStatus === 'solved' ? ' group-badge--rated' : ''}`, PUZZLE_STATUS_LABELS[puzzle.myStatus] ?? 'Non commencé');
     const actions = element('div', 'group-game__actions');
-    const open = element('a', 'button button--ghost button--small', 'Réssoudre');
+    const open = element('a', 'button button--ghost button--small', 'Résoudre');
     open.href = puzzle.shareToken ? `/p/${encodeURIComponent(puzzle.shareToken)}` : `/problems/${encodeURIComponent(puzzle.id)}`;
     actions.append(open);
     row.append(main, badge, actions);
@@ -618,6 +631,24 @@ function renderSettings() {
   initialElo.type = 'number';
   initialElo.value = String(group.initialElo);
 
+  const allowPublicPuzzles = element('input');
+  allowPublicPuzzles.id = 'group-settings-public-puzzles';
+  allowPublicPuzzles.name = 'allowPublicPuzzles';
+  allowPublicPuzzles.type = 'checkbox';
+  allowPublicPuzzles.checked = Boolean(group.allowPublicPuzzles);
+  const allowPublicWrapper = element('div', 'field');
+  const allowPublicLabel = element('label', '', 'Problèmes publics');
+  allowPublicLabel.htmlFor = allowPublicPuzzles.id;
+  allowPublicWrapper.append(
+    allowPublicLabel,
+    allowPublicPuzzles,
+    element(
+      'span',
+      'hint',
+      'Les membres du groupe, y compris les accès groupe, peuvent ouvrir les problèmes publics depuis l’onglet Problèmes.'
+    )
+  );
+
   const message = element('p', 'form-message');
   message.id = 'group-settings-message';
   message.hidden = true;
@@ -632,6 +663,7 @@ function renderSettings() {
     field('Icône', icon),
     field('Facteur K', kFactor),
     field('ELO initial', initialElo),
+    allowPublicWrapper,
     message,
     submit
   );
@@ -714,7 +746,7 @@ function renderSettings() {
       element('p', 'hint', 'La suppression est définitive. Les comptes de groupe seront supprimés et les parties anonymisées.'),
       deleteButton
     );
-  } else {
+  } else if (!currentUser?.isGroupOnly) {
     const leaveButton = button('Quitter le groupe', 'button button--danger', 'leave-group');
     danger.append(
       element('p', 'hint', 'Vous quitterez ce groupe et perdrez l’accès à ses parties.'),
@@ -743,7 +775,8 @@ function renderSettings() {
           name: name.value.trim(),
           description: description.value.trim(),
           icon: icon.value,
-          kFactor: Number(kFactor.value)
+          kFactor: Number(kFactor.value),
+          allowPublicPuzzles: allowPublicPuzzles.checked
         }
       });
       group = data.group;
@@ -791,10 +824,10 @@ function openDialog({ title, text = '', fields = [], confirmLabel = 'Confirmer',
         input.name = field.name;
         input.type = field.type ?? 'text';
         input.value = field.value ?? '';
-        if (field.min) input.min = field.min;
-        if (field.max) input.max = field.max;
-        if (field.minLength) input.minLength = field.minLength;
-        if (field.maxLength) input.maxLength = field.maxLength;
+        if (field.min !== undefined && field.min !== null) input.min = field.min;
+        if (field.max !== undefined && field.max !== null) input.max = field.max;
+        if (field.minLength !== undefined && field.minLength !== null) input.minLength = field.minLength;
+        if (field.maxLength !== undefined && field.maxLength !== null) input.maxLength = field.maxLength;
         if (field.placeholder) input.placeholder = field.placeholder;
       }
       if (field.required !== false) input.required = true;
@@ -873,14 +906,25 @@ function showCodeDialog(code) {
         showToast('Copie indisponible.', 'error');
       }
     });
-    const close = element('button', 'button button--ghost', 'Fermer');
-    close.type = 'button';
-    close.addEventListener('click', () => {
-      dialog.close();
+    let settled = false;
+    const close = () => {
+      if (settled) return;
+      settled = true;
+      if (dialog.open) dialog.close();
       dialog.remove();
       resolve();
+    };
+    const closeButton = element('button', 'button button--ghost', 'Fermer');
+    closeButton.type = 'button';
+    closeButton.addEventListener('click', close);
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      close();
     });
-    actions.append(copy, close);
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) close();
+    });
+    actions.append(copy, closeButton);
     panel.append(actions);
     dialog.append(panel);
     document.body.append(dialog);
@@ -1021,6 +1065,7 @@ async function openEloDialog(member) {
     ]
   });
   if (!values) return;
+  const token = sectionToken;
 
   try {
     await api(`/api/groups/${groupId}/members/${member.memberId}/elo`, {
@@ -1028,7 +1073,7 @@ async function openEloDialog(member) {
       body: { elo: Number(values.elo) }
     });
     showToast('ELO modifié.', 'success');
-    await renderMembers();
+    if (token === sectionToken) await renderMembers(token);
   } catch (error) {
     showToast(error.message, 'error');
   }
@@ -1085,13 +1130,14 @@ async function removeMember(member) {
     danger: true
   });
   if (!confirmed) return;
+  const token = sectionToken;
 
   try {
     await api(`/api/groups/${groupId}/members/${member.memberId}`, {
       method: 'DELETE'
     });
     showToast('Membre retiré.', 'success');
-    await renderMembers();
+    if (token === sectionToken) await renderMembers(token);
   } catch (error) {
     showToast(error.message, 'error');
   }
@@ -1107,6 +1153,7 @@ async function toggleRole(member) {
     confirmLabel: promoting ? 'Promouvoir' : 'Rétrograder'
   });
   if (!confirmed) return;
+  const token = sectionToken;
 
   try {
     await api(`/api/groups/${groupId}/members/${member.memberId}/role`, {
@@ -1114,7 +1161,7 @@ async function toggleRole(member) {
       body: { role: promoting ? 'admin' : 'member' }
     });
     showToast('Rôle modifié.', 'success');
-    await renderMembers();
+    if (token === sectionToken) await renderMembers(token);
   } catch (error) {
     showToast(error.message, 'error');
   }
@@ -1337,12 +1384,12 @@ async function init() {
   try {
     const session = await api('/api/auth/me');
     if (!session?.user) {
-      window.location.assign('/login?next=%2Fgroups');
+      window.location.assign(loginUrlForCurrentPage());
       return;
     }
     currentUser = session.user;
   } catch {
-    window.location.assign('/login?next=%2Fgroups');
+    window.location.assign(loginUrlForCurrentPage());
     return;
   }
 

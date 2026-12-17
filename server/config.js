@@ -48,6 +48,20 @@ function readBoolean(env, key, fallback) {
   return ['1', 'true', 'yes', 'on'].includes(raw.toLowerCase());
 }
 
+function readTrustProxy(env, isProduction, issues) {
+  const raw = readString(env, 'TRUST_PROXY', '');
+  if (raw === '') return isProduction ? 1 : false;
+  const lower = raw.toLowerCase();
+  if (['false', '0', 'off', 'no'].includes(lower)) return false;
+  if (['true', '1', 'on', 'yes'].includes(lower)) return 1;
+  if (/^\d+$/.test(raw)) {
+    const hops = Number.parseInt(raw, 10);
+    if (hops >= 0 && hops <= 10) return hops;
+  }
+  issues.push('TRUST_PROXY doit valoir un booleen ou un nombre de proxies entre 0 et 10.');
+  return isProduction ? 1 : false;
+}
+
 export function loadConfig(env = process.env) {
   const issues = [];
   const nodeEnv = readEnum(env, 'NODE_ENV', ['development', 'test', 'production'], 'development', issues);
@@ -118,6 +132,7 @@ export function loadConfig(env = process.env) {
   }
 
   const isProduction = nodeEnv === 'production';
+  const trustProxy = readTrustProxy(env, isProduction, issues);
 
   if (issues.length > 0) {
     throw new ConfigError(issues);
@@ -162,7 +177,7 @@ export function loadConfig(env = process.env) {
     displayNameCooldownDays,
     admin,
     cookieSecure: isProduction,
-    trustProxy: isProduction ? 1 : false,
+    trustProxy,
     staticMaxAge: isProduction ? '1h' : 0
   });
 }

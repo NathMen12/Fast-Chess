@@ -623,9 +623,17 @@ if (game.elo?.applied && viewer.color) {
 
   const again = document.getElementById('result-again');
   if (again) {
-    again.href = game.groupId
-      ? `/groups/${game.groupId}?tab=history`
-      : '/training';
+    if (game.groupId) {
+      again.href = `/groups/${game.groupId}/history`;
+    } else if (game.mode === 'ranked') {
+      again.href = '/ranked';
+    } else if (game.mode === 'custom') {
+      again.href = '/custom';
+    } else if (game.mode === 'bot') {
+      again.href = '/training/bots';
+    } else {
+      again.href = '/training';
+    }
   }
 }
 

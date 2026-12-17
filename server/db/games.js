@@ -80,11 +80,11 @@ export function createGamesRepository(db) {
        turn = @turn,
        white_ms = @whiteMs,
        black_ms = @blackMs,
-       result = @result,
-       result_reason = @resultReason,
-       updated_at = @updatedAt,
-       ended_at = @endedAt
-     WHERE id = @id`
+        result = @result,
+        result_reason = @resultReason,
+        updated_at = @updatedAt,
+        ended_at = COALESCE(@endedAt, ended_at)
+      WHERE id = @id`
   );
   const updateStatus = db.prepare(
     'UPDATE games SET status = @status, updated_at = @updatedAt WHERE id = @id'
@@ -99,9 +99,16 @@ export function createGamesRepository(db) {
   const listCursors = db.prepare(
     `SELECT color, x, y, visible, ply, created_at
      FROM game_cursors
-     WHERE game_id = @gameId
-     ORDER BY id ASC
-     LIMIT @limit`
+     WHERE id IN (
+       SELECT id FROM game_cursors
+       WHERE game_id = @gameId
+       ORDER BY id DESC
+       LIMIT @limit
+     )
+     ORDER BY id ASC`
+  );
+  const roomCodeExists = db.prepare(
+    'SELECT 1 AS found FROM games WHERE room_code = @roomCode LIMIT 1'
   );
   const deleteById = db.prepare('DELETE FROM games WHERE id = ?');
   const listSavedBot = db.prepare(
@@ -164,13 +171,15 @@ const countHistory = db.prepare(
   );
   const findGroupWaiting = db.prepare(
     `SELECT * FROM games
-     WHERE id = @id AND group_id = @groupId AND status = 'waiting'`
+     WHERE id = @id AND group_id = @groupId AND status = 'waiting'
+       AND (waiting_expires_at IS NULL OR waiting_expires_at > @now)`
   );
   const hasWaitingGroupGame = db.prepare(
     `SELECT 1 AS found
      FROM games
      WHERE group_id IS NOT NULL
        AND status = 'waiting'
+       AND (waiting_expires_at IS NULL OR waiting_expires_at > @now)
        AND (white_user_id = @userId OR black_user_id = @userId)
      LIMIT 1`
   );
@@ -178,6 +187,7 @@ const countHistory = db.prepare(
     `SELECT * FROM games
      WHERE group_id = @groupId
        AND status = 'waiting'
+       AND (waiting_expires_at IS NULL OR waiting_expires_at > @now)
        AND created_by_user_id = @userId`
   );
   const setWaitingExpiry = db.prepare(
@@ -339,6 +349,10 @@ const countHistory = db.prepare(
       return mapGame(selectById.get(id));
     },
 
+    roomCodeExists(roomCode) {
+      return Boolean(roomCodeExists.get({ roomCode }));
+    },
+
     saveState(id, data) {
       saveState.run({
         id,
@@ -416,16 +430,16 @@ const countHistory = db.prepare(
       return countGroupHistory.get({ groupId }).total;
     },
 
-    findGroupWaiting(id, groupId) {
-      return mapGame(findGroupWaiting.get({ id, groupId }));
+    findGroupWaiting(id, groupId, now = new Date().toISOString()) {
+      return mapGame(findGroupWaiting.get({ id, groupId, now }));
     },
 
-    hasWaitingGroupGame(userId) {
-      return Boolean(hasWaitingGroupGame.get({ userId }));
+    hasWaitingGroupGame(userId, now = new Date().toISOString()) {
+      return Boolean(hasWaitingGroupGame.get({ userId, now }));
     },
 
-    listWaitingByGroupCreator(groupId, userId) {
-      return listWaitingByGroupCreator.all({ groupId, userId }).map(mapGame);
+    listWaitingByGroupCreator(groupId, userId, now = new Date().toISOString()) {
+      return listWaitingByGroupCreator.all({ groupId, userId, now }).map(mapGame);
     },
 
     setWaitingExpiry(id, expiresAt, updatedAt = new Date().toISOString()) {
@@ -434,7 +448,8 @@ const countHistory = db.prepare(
     },
 
     joinGroupWaiting(id, groupId, { joinerColor, userId, userName, now }) {
-      joinGroupWaiting.run({ id, groupId, joinerColor, userId, userName, now });
+      const result = joinGroupWaiting.run({ id, groupId, joinerColor, userId, userName, now });
+      if (result.changes === 0) return null;
       return mapGame(selectById.get(id));
     },
 

@@ -54,6 +54,14 @@ test('active les options de production', () => {
   assert.equal(config.isProduction, true);
 });
 
+test('configure trust proxy par variable d environnement', () => {
+  assert.equal(loadConfig(baseEnv({ TRUST_PROXY: 'false' })).trustProxy, false);
+  assert.equal(loadConfig(baseEnv({ TRUST_PROXY: '0' })).trustProxy, false);
+  assert.equal(loadConfig(baseEnv({ TRUST_PROXY: '2' })).trustProxy, 2);
+  assert.equal(loadConfig(baseEnv({ TRUST_PROXY: 'true' })).trustProxy, 1);
+  assert.throws(() => loadConfig(baseEnv({ TRUST_PROXY: 'proxy' })), ConfigError);
+});
+
 test('refuse une fourchette de matchmaking incoherente', () => {
   assert.throws(
     () => loadConfig(baseEnv({ QUEUE_BASE_RANGE: '500', QUEUE_MAX_RANGE: '100' })),

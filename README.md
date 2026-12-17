@@ -92,6 +92,8 @@ Variables principales :
 - `ADMIN_HANDLE`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME` : compte administrateur initial,
   créé ou promu au démarrage. Laisser `ADMIN_HANDLE` et `ADMIN_PASSWORD` vides pour ne pas
   configurer d'admin.
+- `TRUST_PROXY` : nombre de proxies de confiance ou `false` si le serveur est exposé
+  directement. Par défaut `1` en production et `false` en développement.
 
 ## Lancement
 
@@ -200,9 +202,13 @@ n'est modifié.
 - Les membres peuvent spectater les parties en cours avec les curseurs des deux joueurs, ou
   rejoindre une partie en attente. Le plateau spectateur est orienté blanc à gauche, noir à
   droite, avec coordonnées externes.
-- Le propriétaire peut modifier manuellement l’ELO groupe d’un membre. Les membres voient leur
+- Le propriétaire peut modifier manuellement l’ELO groupe d’un membre. Les statistiques de
+  victoires, nulles et défaites ne comptent que les parties humaines. Les membres voient leur
   présence en ligne. L’historique propose un replay animé avec interpolation des curseurs et
   vitesses 0,5x/1x/2x/4x ; les curseurs sont enregistrés pour les futures parties.
+- Les comptes `is_group_only` n’accèdent qu’aux problèmes de leur groupe. Le paramètre de
+  groupe `allowPublicPuzzles` permet d’ouvrir les problèmes publics aux membres depuis
+  l’onglet Problèmes du groupe.
 - API principales : `GET/POST /api/groups`, `POST /api/groups/join`,
   `GET/PATCH/DELETE /api/groups/:id`, `GET /api/groups/:id/members`,
   `GET /api/groups/:id/leaderboard`, `GET/POST /api/groups/:id/games`,
@@ -226,7 +232,9 @@ n'est modifié.
 - Adversaire affiché en haut à gauche avec pseudo, ELO et état de connexion.
 - Animations fluides de déplacement, capture, roque, promotion, échec et fin de partie.
 - Curseur fantôme de l'adversaire : coordonnées normalisées, envoi limité à environ 30 Hz,
-  interpolation côté client avec `requestAnimationFrame`, demi-transparent avec nom.
+  interpolation côté client avec `requestAnimationFrame`, demi-transparent avec nom. Les
+  curseurs ne sont enregistrés que pour les parties de groupe où les spectateurs les
+  utilisent.
 - Pendules serveur synchronisées chaque seconde, avec alerte visuelle sous 20 secondes.
 - Abandon avec confirmation. Une déconnexion laisse 30 secondes de reconnexion; au-delà,
   forfait automatique. Si les deux joueurs sont déconnectés, la partie est annulée.

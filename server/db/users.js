@@ -93,8 +93,8 @@ export function createUsersRepository(db) {
   const deleteById = db.prepare('DELETE FROM users WHERE id = ?');
   const searchUsers = db.prepare(
     `SELECT * FROM users
-     WHERE (username LIKE @prefix COLLATE NOCASE
-        OR display_name LIKE @prefix COLLATE NOCASE)
+     WHERE (username LIKE @prefix ESCAPE '\\' COLLATE NOCASE
+        OR display_name LIKE @prefix ESCAPE '\\' COLLATE NOCASE)
        AND is_group_only = 0
        AND id != @excludeId
      ORDER BY display_name COLLATE NOCASE ASC, username ASC
@@ -184,7 +184,10 @@ isAdmin: isAdmin ? 1 : 0,
     },
 
     search(query, { excludeId = 0, limit = 10 } = {}) {
-      const prefix = `${String(query ?? '').trim()}%`;
+      const escaped = String(query ?? '')
+        .trim()
+        .replace(/[\\%_]/g, '\\$&');
+      const prefix = `${escaped}%`;
       return searchUsers
         .all({ prefix, excludeId, limit })
         .map((row) => toPublic(mapUser(row)));

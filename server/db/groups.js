@@ -8,6 +8,7 @@ const GROUP_COLUMNS = `
   k_factor,
   join_code,
   icon_mime,
+  allow_public_puzzles,
   created_at,
   updated_at
 `;
@@ -25,6 +26,7 @@ function mapGroup(row) {
     joinCode: row.join_code,
     iconMime: row.icon_mime ?? null,
     hasCustomIcon: Boolean(row.icon_mime),
+    allowPublicPuzzles: Boolean(row.allow_public_puzzles ?? 0),
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -75,10 +77,18 @@ export function createGroupsRepository(db) {
        icon = @icon,
        description = @description,
        k_factor = @kFactor,
+       allow_public_puzzles = @allowPublicPuzzles,
        icon_mime = CASE WHEN @icon = 'custom' THEN icon_mime ELSE NULL END,
        icon_data = CASE WHEN @icon = 'custom' THEN icon_data ELSE NULL END,
        updated_at = @updatedAt
      WHERE id = @id`
+  );
+  const hasPublicPuzzleAccessQuery = db.prepare(
+    `SELECT 1 AS found
+     FROM group_members m
+     JOIN groups g ON g.id = m.group_id
+     WHERE m.user_id = @userId AND g.allow_public_puzzles = 1
+     LIMIT 1`
   );
   const updateIcon = db.prepare(
     `UPDATE groups SET
@@ -194,7 +204,8 @@ export function createGroupsRepository(db) {
   const listForUser = db.prepare(
     `SELECT
        g.id, g.name, g.icon, g.description, g.owner_user_id, g.initial_elo,
-       g.k_factor, g.join_code, g.icon_mime, g.created_at, g.updated_at,
+       g.k_factor, g.join_code, g.icon_mime, g.allow_public_puzzles,
+       g.created_at, g.updated_at,
        m.id AS member_id, m.role, m.group_elo, m.wins, m.draws, m.losses,
        (
          SELECT COUNT(*)
@@ -331,9 +342,14 @@ export function createGroupsRepository(db) {
         icon: patch.icon ?? 'knight',
         description: patch.description ?? null,
         kFactor: patch.kFactor,
+        allowPublicPuzzles: patch.allowPublicPuzzles ? 1 : 0,
         updatedAt: new Date().toISOString()
       });
       return mapGroup(selectById.get(groupId));
+    },
+
+    hasPublicPuzzleAccess(userId) {
+      return Boolean(hasPublicPuzzleAccessQuery.get({ userId }));
     },
 
     setJoinCode(groupId, joinCode) {

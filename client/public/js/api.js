@@ -50,9 +50,16 @@ export async function api(path, { method = 'GET', body, headers = {} } = {}) {
 export function safeNextPath(fallback = '/') {
   const params = new URLSearchParams(window.location.search);
   const next = params.get('next');
-  if (!next) return fallback;
-  if (!next.startsWith('/') || next.startsWith('//')) return fallback;
-  return next;
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) {
+    return fallback;
+  }
+  try {
+    const url = new URL(next, window.location.origin);
+    if (url.origin !== window.location.origin) return fallback;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return fallback;
+  }
 }
 
 export function loginUrlForCurrentPage() {

@@ -104,7 +104,8 @@ function renderPlayers() {
   playersElement.append(creator);
 
   if (room.players) {
-    const creatorIsWhite = room.players.w.name === room.creator.name;
+    const creatorColor = room.creator.color ?? (room.players.w.name === room.creator.name ? 'w' : 'b');
+    const creatorIsWhite = creatorColor === 'w';
     const opponent = creatorIsWhite ? room.players.b : room.players.w;
     const opponentColor = creatorIsWhite ? 'b' : 'w';
     const row = element('article', 'room-player');

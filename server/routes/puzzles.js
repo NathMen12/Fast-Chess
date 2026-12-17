@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   ensureGuestIdentity,
   requestIdentity,
+  requireGlobalUser,
   requireUser
 } from '../auth/middleware.js';
 import { AppError } from '../utils/errors.js';
@@ -66,7 +67,7 @@ export function createPuzzlesRouter({ config, puzzleService, logger }) {
     });
   });
 
-  router.post('/', requireUser, mutationLimiter, (req, res) => {
+  router.post('/', requireGlobalUser, mutationLimiter, (req, res) => {
     const puzzle = puzzleService.createPuzzle(req.user, req.body);
     logger?.info(`Problème créé: ${puzzle.title} (${puzzle.id})`);
     res.status(201).json({ puzzle });

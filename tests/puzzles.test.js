@@ -261,6 +261,176 @@ test('la selection evite de repeter la meme famille recente', async (t) => {
   assert.equal(result.puzzle.id, 'family-z');
 });
 
+test('resout une solution multi-coups et un gain materiel en deux plis', async (t) => {
+  const server = await startTestServer();
+  t.after(() => server.close());
+  const alice = await register(server, 'Alice');
+  const now = new Date().toISOString();
+  const insert = (id, solution, kind, theme) =>
+    server.puzzles.insert({
+      id,
+      title: id,
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+      solution,
+      level: 'easy',
+      theme,
+      source: 'builtin',
+      creatorUserId: null,
+      groupId: null,
+      visibility: 'public',
+      shareToken: null,
+      kind,
+      createdAt: now,
+      updatedAt: now
+    });
+
+  insert('builtin-multi', ['e2e4', 'e7e5', 'g1f3'], 'tactic', 'Tactique');
+  insert('builtin-material', ['e2e4', 'e7e5'], 'material_gain', 'Gain matériel');
+
+  const first = await request(server.baseUrl, '/api/puzzles/builtin-multi/attempts', {
+    method: 'POST',
+    jar: alice.jar,
+    body: {}
+  });
+  assert.equal(first.status, 201);
+
+  const reply = await request(server.baseUrl, '/api/puzzles/builtin-multi/move', {
+    method: 'POST',
+    jar: alice.jar,
+    body: { move: { from: 'e2', to: 'e4' } }
+  });
+  assert.equal(reply.status, 200);
+  assert.equal(reply.data.status, 'correct');
+  assert.equal(reply.data.reply, 'e7e5');
+
+  const solved = await request(server.baseUrl, '/api/puzzles/builtin-multi/move', {
+    method: 'POST',
+    jar: alice.jar,
+    body: { move: { from: 'g1', to: 'f3' } }
+  });
+  assert.equal(solved.status, 200);
+  assert.equal(solved.data.status, 'solved');
+  assert.equal(solved.data.attempt.moves.length, 3);
+
+  const material = await request(server.baseUrl, '/api/puzzles/builtin-material/move', {
+    method: 'POST',
+    jar: alice.jar,
+    body: { move: { from: 'e2', to: 'e4' } }
+  });
+  assert.equal(material.status, 200);
+  assert.equal(material.data.status, 'solved');
+  assert.equal(material.data.reply, 'e7e5');
+  assert.equal(material.data.attempt.moves.length, 2);
+  assert.ok(Array.isArray(material.data.puzzle.solution));
+});
+
+test('un non-membre ne peut pas lister les problemes d un groupe', async (t) => {
+  const server = await startTestServer();
+  t.after(() => server.close());
+  const alice = await register(server, 'Alice');
+  const bob = await register(server, 'Bob');
+  const carol = await register(server, 'Carol');
+  const group = await createGroup(server, alice);
+
+  await request(server.baseUrl, '/api/groups/join', {
+    method: 'POST',
+    jar: bob.jar,
+    body: { code: group.joinCode }
+  });
+
+  const created = await request(server.baseUrl, '/api/puzzles', {
+    method: 'POST',
+    jar: alice.jar,
+    body: {
+      title: 'Mat groupe',
+      fen: '6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1',
+      level: 'very_easy',
+      theme: 'Mat',
+      solution: ['e1e8'],
+      groupId: group.id
+    }
+  });
+  assert.equal(created.status, 201);
+
+  const memberList = await request(
+    server.baseUrl,
+    `/api/puzzles?groupId=${encodeURIComponent(group.id)}`,
+    { jar: bob.jar }
+  );
+  assert.equal(memberList.status, 200);
+  assert.ok(memberList.data.puzzles.some((puzzle) => puzzle.id === created.data.puzzle.id));
+
+  const outsiderList = await request(
+    server.baseUrl,
+    `/api/puzzles?groupId=${encodeURIComponent(group.id)}`,
+    { jar: carol.jar }
+  );
+  assert.equal(outsiderList.status, 200);
+  assert.equal(outsiderList.data.puzzles.length, 0);
+});
+
+test('les comptes de groupe sont restreints aux problemes autorises', async (t) => {
+  const server = await startTestServer();
+  t.after(() => server.close());
+  const alice = await register(server, 'Alice');
+  const group = await createGroup(server, alice);
+
+  const access = await request(server.baseUrl, `/api/groups/${group.id}/access`, {
+    method: 'POST',
+    jar: alice.jar,
+    body: { displayName: 'Member One' }
+  });
+  assert.equal(access.status, 201);
+  const groupJar = createCookieJar();
+  const login = await request(server.baseUrl, '/api/groups/access/login', {
+    method: 'POST',
+    jar: groupJar,
+    body: { code: access.data.code }
+  });
+  assert.equal(login.status, 200);
+
+  const forbiddenList = await request(server.baseUrl, '/api/puzzles', { jar: groupJar });
+  assert.equal(forbiddenList.status, 200);
+  assert.equal(forbiddenList.data.puzzles.length, 0);
+
+  const forbiddenPuzzle = await request(server.baseUrl, '/api/puzzles/builtin-very-easy-1', {
+    jar: groupJar
+  });
+  assert.equal(forbiddenPuzzle.status, 404);
+
+  const forbiddenCreate = await request(server.baseUrl, '/api/puzzles', {
+    method: 'POST',
+    jar: groupJar,
+    body: {
+      title: 'Interdit',
+      fen: '6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1',
+      level: 'very_easy',
+      theme: 'Mat',
+      solution: ['e1e8']
+    }
+  });
+  assert.equal(forbiddenCreate.status, 403);
+
+  const updated = await request(server.baseUrl, `/api/groups/${group.id}`, {
+    method: 'PATCH',
+    jar: alice.jar,
+    body: { allowPublicPuzzles: true }
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.data.group.allowPublicPuzzles, true);
+  assert.equal(updated.data.group.name, group.name);
+  assert.equal(updated.data.group.icon, group.icon);
+
+  const allowedList = await request(server.baseUrl, '/api/puzzles', { jar: groupJar });
+  assert.equal(allowedList.status, 200);
+  assert.equal(allowedList.data.puzzles.length, 10);
+
+  const allowedPuzzle = await request(server.baseUrl, '/api/puzzles/builtin-very-easy-1', {
+    jar: groupJar
+  });
+  assert.equal(allowedPuzzle.status, 200);
+});
+
 test('expose l objectif de mat et le nombre de coups', async (t) => {
   const server = await startTestServer();
   t.after(() => server.close());

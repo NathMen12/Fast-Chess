@@ -176,6 +176,16 @@ test('bot de groupe non classe et expiration des attentes', async (t) => {
   assert.equal(bot.data.game.groupRated, false);
   assert.equal(bot.data.game.clocks, null);
 
+  const botSession = server.gameService.sessions.get(bot.data.game.id);
+  server.gameService.finishSession(botSession, {
+    result: '1-0',
+    reason: 'test',
+    winner: 'w'
+  });
+  const memberAfterBot = server.groups.findMember(group.id, alice.user.id);
+  assert.equal(memberAfterBot.wins, 0);
+  assert.equal(memberAfterBot.losses, 0);
+
   const waiting = await request(
     server.baseUrl,
     `/api/groups/${group.id}/games`,
@@ -191,6 +201,20 @@ test('bot de groupe non classe et expiration des attentes', async (t) => {
   server.db
     .prepare('UPDATE games SET waiting_expires_at = ? WHERE id = ?')
     .run(past, waiting.data.game.id);
+
+  const bob = await register(server, 'Bob');
+  await request(server.baseUrl, '/api/groups/join', {
+    method: 'POST',
+    body: { code: group.joinCode },
+    jar: bob.jar
+  });
+  const lateJoin = await request(
+    server.baseUrl,
+    `/api/groups/${group.id}/games/${waiting.data.game.id}/join`,
+    { method: 'POST', jar: bob.jar }
+  );
+  assert.equal(lateJoin.status, 409);
+  assert.equal(server.games.findById(waiting.data.game.id).status, 'aborted');
 
   const games = await request(server.baseUrl, `/api/groups/${group.id}/games`, {
     jar: alice.jar

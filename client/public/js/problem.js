@@ -364,10 +364,49 @@ function resetBoardFromAttempt() {
     return;
   }
 
+  const storedMoves = attempt?.moves ?? [];
+  if (storedMoves.length > 0) {
+    const local = replayAttemptPosition(storedMoves);
+    if (local) {
+      chess = local.chess;
+      board?.setPosition(chess.fen(), {
+        orientation: playerColor,
+        turn: chess.turn(),
+        lastMove: local.lastMove,
+        checkSquare: chess.isCheck() ? chess.getCheckSquare?.() ?? null : null
+      });
+      setStatus('À vous de jouer');
+      renderMoves(storedMoves);
+      updateActionButtons();
+      return;
+    }
+  }
+
   applyFen(puzzle.fen);
   setStatus(puzzle.turn === 'b' ? 'Trait aux noirs' : 'Trait aux blancs');
   renderMoves(attempt?.moves ?? []);
   updateActionButtons();
+}
+
+function replayAttemptPosition(moves) {
+  try {
+    const local = new Chess(puzzle.fen);
+    let lastMove = null;
+    for (const move of moves ?? []) {
+      const uci = move.uci ?? move;
+      const details = moveDetailsFromFen(local.fen(), uci);
+      if (!details) break;
+      local.move({
+        from: details.move.from,
+        to: details.move.to,
+        ...(details.move.promotion ? { promotion: details.move.promotion } : {})
+      });
+      lastMove = details.move;
+    }
+    return { chess: local, lastMove };
+  } catch {
+    return null;
+  }
 }
 
 function animateUci(fenBefore, uciText, onComplete) {
@@ -498,8 +537,23 @@ async function submitMove(move) {
         board.applyMove(details.move, details.fen, {
           orientation: playerColor,
           turn: details.turn,
-          checkSquare: chess.isCheck() ? chess.getCheckSquare?.() ?? null : null,
           onComplete() {
+            if (data.reply) {
+              const afterReply = moveDetailsFromFen(details.fen, data.reply);
+              if (afterReply) {
+                chess = new Chess(afterReply.fen);
+                board.applyMove(afterReply.move, afterReply.fen, {
+                  orientation: playerColor,
+                  turn: afterReply.turn,
+                  checkSquare: chess.isCheck() ? chess.getCheckSquare?.() ?? null : null,
+                  onComplete() {
+                    board.setBusy(false);
+                  }
+                });
+                return;
+              }
+            }
+            if (data.fen && !data.reply) applyFen(data.fen);
             board.setBusy(false);
           }
         });
@@ -606,7 +660,20 @@ async function initBoard(data, options = {}) {
     setStatus('À vous de jouer');
   }
 
-  if (attempt?.status === 'solved') {
+  if (attempt?.status === 'in_progress' && attempt.moves?.length) {
+    const local = replayAttemptPosition(attempt.moves);
+    if (local) {
+      chess = local.chess;
+      board.setPosition(chess.fen(), {
+        orientation: playerColor,
+        turn: chess.turn(),
+        lastMove: local.lastMove,
+        checkSquare: chess.isCheck() ? chess.getCheckSquare?.() ?? null : null
+      });
+    }
+    renderMoves(attempt.moves);
+    setStatus('À vous de jouer');
+  } else if (attempt?.status === 'solved') {
     const local = new Chess(puzzle.fen);
     for (const move of attempt.moves ?? []) {
       const uci = move.uci ?? move;
@@ -669,6 +736,9 @@ async function load() {
         return;
       }
       window.location.replace(`/problems/play?level=${encodeURIComponent(next.puzzle.level)}&session=1&mode=${encodeURIComponent(sessionState?.mode ?? sessionMode)}&puzzle=${encodeURIComponent(next.puzzle.id)}`);
+      return;
+    } else if (!isTokenRoute && routeId === 'play' && !sessionActive && !puzzleParam) {
+      window.location.assign('/problems');
       return;
     } else {
       data = await api(`/api/puzzles/${encodeURIComponent(routeId)}`);

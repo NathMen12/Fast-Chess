@@ -98,7 +98,8 @@ export function requireIdentity(req, res, next) {
 export function requestIdentity(req) {
   return {
     userId: req.user?.id ?? null,
-    guestId: req.guest?.id ?? null
+    guestId: req.guest?.id ?? null,
+    isGroupOnly: Boolean(req.user?.isGroupOnly)
   };
 }
 

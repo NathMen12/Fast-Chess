@@ -21,7 +21,7 @@ export function createLeaderboardRouter({ leaderboard }) {
     const players = searching
       ? leaderboard.search(query, 50)
       : leaderboard.top(100);
-    const total = searching ? players.length : leaderboard.count();
+    const total = searching ? leaderboard.countSearch(query) : leaderboard.count();
     const me = req.user ? leaderboard.forUser(req.user.id) : null;
 
     res.json({ players, total, me, query });

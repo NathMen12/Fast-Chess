@@ -1,0 +1,1 @@
+ALTER TABLE groups ADD COLUMN allow_public_puzzles INTEGER NOT NULL DEFAULT 0;

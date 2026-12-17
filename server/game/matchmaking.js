@@ -15,7 +15,13 @@ export class Matchmaking {
       ranked: new Map(),
       training: new Map()
     };
-    this.timer = autoTick ? setInterval(() => this.tick(), MATCH_TICK_MS) : null;
+    this.timer = autoTick ? setInterval(() => {
+      try {
+        this.tick();
+      } catch (error) {
+        this.logger?.error('Erreur dans la boucle de matchmaking', error);
+      }
+    }, MATCH_TICK_MS) : null;
     this.timer?.unref?.();
   }
 
@@ -54,7 +60,13 @@ export class Matchmaking {
 
     const existing = this.queues.ranked.get(user.id) ?? this.queues.training.get(user.id);
     if (existing) {
-      if (existing.mode === mode) return this.statusFor(existing, nowMs);
+      if (existing.mode === mode) {
+        existing.socketId = socketId;
+        existing.displayName = user.displayName;
+        existing.handle = user.handle;
+        if (mode === 'ranked') existing.elo = user.elo;
+        return this.statusFor(existing, nowMs);
+      }
       this.removeUser(existing.userId);
     }
 

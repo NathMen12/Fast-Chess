@@ -86,7 +86,7 @@ export function createFriendsRouter({ users, friends, presence, notifications, l
     const body = readObjectBody(req.body);
     const handle = validateHandle(body.handle ?? body.username);
     const target = users.findByHandle(handle);
-    if (!target) throw new NotFoundError('Joueur introuvable.');
+    if (!target || target.isGroupOnly) throw new NotFoundError('Joueur introuvable.');
     if (target.id === req.user.id) {
       throw new ConflictError('Vous ne pouvez pas vous ajouter vous-même.');
     }

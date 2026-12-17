@@ -122,6 +122,8 @@ function signatureOf(data) {
     players: data.players.map((player) => [
       player.id,
       player.rank,
+      player.displayName,
+      player.handle,
       player.elo,
       player.wins,
       player.draws,
@@ -129,7 +131,16 @@ function signatureOf(data) {
       player.winRate
     ]),
     me: data.me
-      ? [data.me.id, data.me.rank, data.me.elo, data.me.wins, data.me.draws, data.me.losses]
+      ? [
+          data.me.id,
+          data.me.rank,
+          data.me.displayName,
+          data.me.handle,
+          data.me.elo,
+          data.me.wins,
+          data.me.draws,
+          data.me.losses
+        ]
       : null
   });
 }

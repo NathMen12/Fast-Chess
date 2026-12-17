@@ -82,7 +82,7 @@ export function createPuzzlesRepository(db) {
     `DELETE FROM puzzles
      WHERE id IN (
        SELECT id FROM puzzles
-       WHERE generated = 1 AND level = @level
+       WHERE generated = 1 AND external_id IS NULL AND level = @level
        ORDER BY created_at ASC, id ASC
        LIMIT @limit
      )`

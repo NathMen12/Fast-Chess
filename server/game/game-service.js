@@ -49,13 +49,14 @@ function winnerFromResult(result) {
 }
 
 export class GameService {
-  constructor({ config, logger, users, games, botPool, groups, now = () => new Date() }) {
+  constructor({ config, logger, users, games, botPool, groups, notifications, now = () => new Date() }) {
     this.config = config;
     this.logger = logger;
     this.users = users;
     this.games = games;
     this.botPool = botPool;
     this.groups = groups;
+    this.notifications = notifications ?? null;
     this.now = now;
     this.sessions = new Map();
     this.rooms = new Map();
@@ -71,6 +72,7 @@ export class GameService {
   recordCursor(gameId, color, x, y, visible = true) {
     const session = this.sessions.get(gameId);
     if (!session || session.status !== 'active') return;
+    if (!session.groupId) return;
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
     const key = `${gameId}:${color}`;
@@ -101,11 +103,14 @@ export class GameService {
   flushCursors() {
     if (this.cursorBuffer.size === 0) return;
     const pending = [...this.cursorBuffer.values()].flat();
-    this.cursorBuffer.clear();
-    if (pending.length === 0) return;
+    if (pending.length === 0) {
+      this.cursorBuffer.clear();
+      return;
+    }
 
     try {
       this.games.addCursors(pending);
+      this.cursorBuffer.clear();
     } catch (error) {
       this.logger.error('Impossible d’enregistrer les curseurs de partie', error);
     }
@@ -230,7 +235,7 @@ export class GameService {
       for (let index = 0; index < ROOM_CODE_LENGTH; index += 1) {
         code += ROOM_CODE_CHARS[randomInt(0, ROOM_CODE_CHARS.length)];
       }
-      if (!this.rooms.has(code)) return code;
+      if (!this.rooms.has(code) && !this.games.roomCodeExists?.(code)) return code;
     }
     throw new AppError('Impossible de générer un code de salle.', {
       status: 503,
@@ -260,6 +265,14 @@ export class GameService {
     if (!['paused', 'active'].includes(row.status)) {
       throw new ConflictError('Cette partie sauvegardée est terminée.');
     }
+    if (row.groupId) {
+      throw new ForbiddenError('Les parties de groupe ne peuvent pas être chargées.');
+    }
+
+    const sourceSession = this.sessions.get(row.id);
+    if (sourceSession && sourceSession.status === 'active') {
+      this.pauseSession(sourceSession, 'chargement_partie');
+    }
 
     const playerColor = row.whiteUserId === userId ? 'w' : 'b';
     const opponentName = playerColor === 'w' ? row.blackName : row.whiteName;
@@ -281,6 +294,9 @@ export class GameService {
     const viewerColor = room.session && identity
       ? this.colorForIdentity(room.session, identity)
       : null;
+    const creatorColor = room.session
+      ? this.colorForIdentity(room.session, room.creator)
+      : null;
 
     return {
       code: room.code,
@@ -288,7 +304,8 @@ export class GameService {
       createdAt: room.createdAt,
       creator: {
         name: room.creator.name,
-        isGuest: room.creator.kind === 'guest'
+        isGuest: room.creator.kind === 'guest',
+        color: creatorColor
       },
       settings: {
         colorPreference: room.colorPreference,
@@ -479,15 +496,19 @@ export class GameService {
         ? {
             kind: 'bot',
             userId: null,
+            guestId: null,
             name: row.whiteName,
             elo: bot.elo,
+            platform: 'desktop',
             connected: true
           }
         : {
             kind: 'user',
             userId: row.whiteUserId,
+            guestId: null,
             name: row.whiteName,
             elo: this.eloForUser(row, row.whiteUserId),
+            platform: 'unknown',
             connected: true
           };
 
@@ -496,15 +517,19 @@ export class GameService {
         ? {
             kind: 'bot',
             userId: null,
+            guestId: null,
             name: row.blackName,
             elo: bot.elo,
+            platform: 'desktop',
             connected: true
           }
         : {
             kind: 'user',
             userId: row.blackUserId,
+            guestId: null,
             name: row.blackName,
             elo: this.eloForUser(row, row.blackUserId),
+            platform: 'unknown',
             connected: true
           };
 
@@ -530,7 +555,7 @@ export class GameService {
       winner: winnerFromResult(row.result),
       botTimer: null,
       botThinking: false,
-      playing: true,
+      playing: row.status === 'active',
       clocks: null
     });
   }
@@ -612,7 +637,7 @@ export class GameService {
       winner: winnerFromResult(row.result),
       botTimer: null,
       botThinking: false,
-      playing: row.status !== 'waiting',
+      playing: row.status === 'active',
       clocks,
       eloApplied: Boolean(row.eloApplied),
       eloDeltas: row.eloApplied
@@ -647,6 +672,26 @@ export class GameService {
     this.persist(session);
     this.logger.info(`Partie ${session.id} mise en pause (${reason})`);
     this.emitToGame(session.id, 'game:state', this.publicGame(session));
+  }
+
+  cleanupSession(session) {
+    if (this.sessions.get(session.id) === session) {
+      this.sessions.delete(session.id);
+    }
+    this.cursorLastAt.delete(`${session.id}:w`);
+    this.cursorLastAt.delete(`${session.id}:b`);
+    this.cursorBuffer.delete(session.id);
+  }
+
+  scheduleRoomCleanup(room) {
+    if (room.timer) clearTimeout(room.timer);
+    room.timer = setTimeout(() => {
+      room.timer = null;
+      if (this.rooms.get(room.code) === room) {
+        this.rooms.delete(room.code);
+      }
+    }, ROOM_TTL_MS);
+    room.timer.unref?.();
   }
 
   pauseUserBotGames(userId) {
@@ -839,6 +884,15 @@ export class GameService {
       ) {
         return true;
       }
+    }
+    return false;
+  }
+
+  hasActiveGameForIdentity(identity) {
+    if (!identity) return false;
+    for (const session of this.sessions.values()) {
+      if (session.mode === 'bot' || session.status !== 'active') continue;
+      if (this.colorForIdentity(session, identity)) return true;
     }
     return false;
   }
@@ -1050,6 +1104,14 @@ export class GameService {
   applyGroupResult(session) {
     if (session.groupStatsApplied) return;
     if (!session.result || session.result === '*') return;
+    if (
+      session.players.w.kind !== 'user' ||
+      session.players.b.kind !== 'user' ||
+      session.bot
+    ) {
+      session.groupStatsApplied = true;
+      return;
+    }
 
     const whiteMember = session.players.w.userId
       ? this.groups?.findMember(session.groupId, session.players.w.userId)
@@ -1199,15 +1261,25 @@ export class GameService {
     const session = this.buildBotSession(row);
     session.groupStatsApplied = false;
     session.chessGame = chessGame;
+    const humanElo = this.eloForUser(row, user.id);
+    const humanSeat = this.newSeat({
+      kind: 'user',
+      userId: user.id,
+      guestId: null,
+      name: user.displayName,
+      elo: humanElo
+    });
+    humanSeat.connected = true;
+    const botSeat = this.newSeat({
+      kind: 'bot',
+      name: bot.name,
+      elo: bot.elo,
+      platform: 'desktop'
+    });
+    botSeat.connected = true;
     session.players = {
-      w:
-        humanColor === 'w'
-          ? { kind: 'user', userId: user.id, name: user.displayName, elo: user.elo, connected: true }
-          : { kind: 'bot', userId: null, name: bot.name, elo: bot.elo, connected: true },
-      b:
-        humanColor === 'b'
-          ? { kind: 'user', userId: user.id, name: user.displayName, elo: user.elo, connected: true }
-          : { kind: 'bot', userId: null, name: bot.name, elo: bot.elo, connected: true }
+      w: humanColor === 'w' ? humanSeat : botSeat,
+      b: humanColor === 'b' ? humanSeat : botSeat
     };
     this.prepareSeats(session);
     this.sessions.set(id, session);
@@ -1268,7 +1340,7 @@ export class GameService {
 
   createCustomRoom(identity, { color = 'w', timeControl = '10+0', seedGameId = null } = {}) {
     const profile = this.identityProfile(identity);
-    if (profile.kind === 'user' && this.hasActiveHumanGame(profile.userId)) {
+    if (this.hasActiveGameForIdentity(profile)) {
       throw new ConflictError('Vous avez déjà une partie en cours.');
     }
     if (!VALID_CUSTOM_COLORS.has(color)) {
@@ -1395,10 +1467,10 @@ export class GameService {
     if (room.status !== 'waiting' || room.gameId) {
       throw new ConflictError('Cette partie a déjà commence ou est terminée.');
     }
-    if (joiner.userId && this.hasActiveHumanGame(joiner.userId)) {
+    if (this.hasActiveGameForIdentity(joiner)) {
       throw new ConflictError('Vous avez déjà une partie en cours.');
     }
-    if (room.creator.userId && this.hasActiveHumanGame(room.creator.userId)) {
+    if (this.hasActiveGameForIdentity(room.creator)) {
       throw new ConflictError('Le créateur a déjà une partie en cours.');
     }
 
@@ -1551,7 +1623,7 @@ export class GameService {
         },
         identity
       )) {
-        throw new ForbiddenError('Vous n avez pas acces à cette partie.');
+        throw new ForbiddenError('Vous n’avez pas accès à cette partie.');
       }
       return {
         game: this.publicGame(session),
@@ -1559,10 +1631,10 @@ export class GameService {
       };
     }
 
-const row = this.games.findById(gameId);
+    const row = this.games.findById(gameId);
     if (!row) throw new NotFoundError('Partie introuvable.');
     if (!this.canAccessRow(row, identity)) {
-      throw new ForbiddenError("Vous n avez pas acces  Ǹ cette partie.");
+      throw new ForbiddenError('Vous n’avez pas accès à cette partie.');
     }
     if (row.groupId && row.status === 'waiting') {
       throw new ConflictError("La partie n'a pas encore commencé.");
@@ -1585,6 +1657,7 @@ const row = this.games.findById(gameId);
   }
 
   cancelBotMove(session) {
+    session.botGeneration = (session.botGeneration ?? 0) + 1;
     if (session.botTimer) {
       clearTimeout(session.botTimer);
       session.botTimer = null;
@@ -1600,14 +1673,16 @@ const row = this.games.findById(gameId);
     }
 
     session.botThinking = false;
+    const generation = session.botGeneration ?? 0;
     session.botTimer = setTimeout(() => {
       session.botTimer = null;
-      void this.playBotMove(session);
+      void this.playBotMove(session, generation);
     }, this.config.bots.moveDelayMs);
   }
 
-  async playBotMove(session) {
+  async playBotMove(session, generation = session.botGeneration ?? 0) {
     if (!this.isBotTurn(session)) return;
+    if ((session.botGeneration ?? 0) !== generation) return;
     session.botThinking = true;
 
     let result = null;
@@ -1625,6 +1700,8 @@ const row = this.games.findById(gameId);
       this.logger.error(`Le bot ${session.bot.name} a échoué, coup de secours aléatoire`, error);
     }
 
+    if (this.sessions.get(session.id) !== session) return;
+    if ((session.botGeneration ?? 0) !== generation) return;
     session.botThinking = false;
 
     if (session.status !== 'active' || !this.isBotTurn(session)) return;
@@ -1750,22 +1827,19 @@ const row = this.games.findById(gameId);
     session.winner = winner;
     session.endedAt = this.now().toISOString();
     session.chessGame.setResult(result);
+    this.persist(session, { endedAt: session.endedAt });
+    this.flushCursors();
     if (session.groupId) {
       this.applyGroupResult(session);
     } else {
       this.applyEloIfNeeded(session);
     }
-    this.persist(session, { endedAt: session.endedAt });
-    this.flushCursors();
 
     if (session.roomCode) {
       const room = this.rooms.get(session.roomCode);
       if (room) {
         room.status = 'finished';
-        if (room.timer) {
-          clearTimeout(room.timer);
-          room.timer = null;
-        }
+        this.scheduleRoomCleanup(room);
       }
     }
 
@@ -1780,6 +1854,7 @@ const row = this.games.findById(gameId);
     this.logger.info(
       `Partie ${session.id} terminée: ${result} (${reason}), ${winnerLabel}`
     );
+    this.cleanupSession(session);
   }
 
   abortSession(session, reason) {
@@ -1808,15 +1883,13 @@ const row = this.games.findById(gameId);
       const room = this.rooms.get(session.roomCode);
       if (room) {
         room.status = 'finished';
-        if (room.timer) {
-          clearTimeout(room.timer);
-          room.timer = null;
-        }
+        this.scheduleRoomCleanup(room);
       }
     }
 
     this.emitToGame(session.id, 'game:state', this.publicGame(session));
     this.logger.alert(`Partie ${session.id} annulée (${reason})`);
+    this.cleanupSession(session);
   }
 
   resign({ gameId, identity }) {
@@ -2000,7 +2073,7 @@ const row = this.games.findById(gameId);
         this.cancelBotMove(session);
         this.clearStartTimer(session);
         this.clearDisconnectTimers(session);
-        this.sessions.delete(session.id);
+        this.cleanupSession(session);
         continue;
       }
 
@@ -2102,8 +2175,18 @@ const row = this.games.findById(gameId);
     this.groupMemberOrThrow(groupId, user.id);
     const body = bodyInput ?? {};
     const opponent = body.opponent === 'bot' ? 'bot' : 'human';
-    const rated = Boolean(body.rated) && opponent !== 'bot';
+    const rated = body.rated === true && opponent !== 'bot';
     const color = ['w', 'b', 'random'].includes(body.color) ? body.color : 'random';
+    const now = this.now();
+    const iso = now.toISOString();
+    this.games.expireGroupWaiting(iso);
+
+    if (this.hasActiveHumanGame(user.id)) {
+      throw new ConflictError('Vous avez déjà une partie en cours.');
+    }
+    if (this.games.hasWaitingGroupGame(user.id, iso)) {
+      throw new ConflictError("Vous avez déjà une partie de groupe en attente.");
+    }
 
     if (opponent === 'bot') {
       const botId = typeof body.botId === 'string' ? body.botId.trim() : '';
@@ -2116,13 +2199,6 @@ const row = this.games.findById(gameId);
         groupId,
         groupRated: false
       });
-    }
-
-    if (this.hasActiveHumanGame(user.id)) {
-      throw new ConflictError('Vous avez déjà une partie en cours.');
-    }
-    if (this.games.hasWaitingGroupGame(user.id)) {
-      throw new ConflictError("Vous avez déjà une partie de groupe en attente.");
     }
 
     const control = CUSTOM_TIME_CONTROLS.find(
@@ -2138,8 +2214,6 @@ const row = this.games.findById(gameId);
     const creatorColor =
       color === 'random' ? (randomInt(0, 2) === 0 ? 'w' : 'b') : color;
     const whiteIsCreator = creatorColor === 'w';
-    const now = this.now();
-    const iso = now.toISOString();
     const id = randomUUID();
     const name = user.displayName;
     const otherName = 'En attente';
@@ -2197,7 +2271,9 @@ const row = this.games.findById(gameId);
 
   joinGroupGame(groupId, gameId, user) {
     this.groupMemberOrThrow(groupId, user.id);
-    const row = this.games.findGroupWaiting(gameId, groupId);
+    const joinNow = this.now().toISOString();
+    this.games.expireGroupWaiting(joinNow);
+    const row = this.games.findGroupWaiting(gameId, groupId, joinNow);
     if (!row) {
       throw new ConflictError("Cette partie de groupe n'est plus en attente.");
     }
@@ -2242,7 +2318,9 @@ const row = this.games.findById(gameId);
 
   cancelGroupGame(groupId, gameId, user) {
     this.groupMemberOrThrow(groupId, user.id);
-    const row = this.games.findGroupWaiting(gameId, groupId);
+    const now = this.now().toISOString();
+    this.games.expireGroupWaiting(now);
+    const row = this.games.findGroupWaiting(gameId, groupId, now);
     if (!row) throw new NotFoundError('Partie en attente introuvable.');
 
     const creatorUserId = row.whiteUserId ?? row.blackUserId;
@@ -2250,7 +2328,7 @@ const row = this.games.findById(gameId);
       throw new ForbiddenError('Seul le créateur peut annuler cette attente.');
     }
 
-    this.games.abortGroupWaiting(gameId, 'cancelled', this.now().toISOString());
+    this.games.abortGroupWaiting(gameId, 'cancelled', now);
     this.logger.info(`Attente de groupe annulee: ${gameId} (${groupId})`);
   }
 
@@ -2283,10 +2361,12 @@ const row = this.games.findById(gameId);
       const color = this.colorForIdentity(session, { userId });
       if (!color) continue;
       this.abortSession(session, 'group_removed');
+      this.notifications?.evictUserFromGame?.(userId, session.id);
     }
 
-    for (const row of this.games.listWaitingByGroupCreator(groupId, userId)) {
-      this.games.abortGroupWaiting(row.id, 'group_removed', this.now().toISOString());
+    const now = this.now().toISOString();
+    for (const row of this.games.listWaitingByGroupCreator(groupId, userId, now)) {
+      this.games.abortGroupWaiting(row.id, 'group_removed', now);
     }
   }
 
@@ -2294,6 +2374,7 @@ const row = this.games.findById(gameId);
     for (const session of [...this.sessions.values()]) {
       if (session.groupId !== groupId) continue;
       this.abortSession(session, 'group_deleted');
+      this.notifications?.evictGame?.(session.id);
     }
   }
 

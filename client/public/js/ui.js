@@ -227,6 +227,24 @@ function ensureNavLinks(loggedIn, isAdmin = false, isGroupOnly = false) {
     item.append(link);
     list.append(item);
   }
+
+  if (loggedIn && isGroupOnly) {
+    const hiddenHrefs = new Set([
+      '/',
+      '/training',
+      '/ranked',
+      '/custom',
+      '/leaderboard',
+      '/friends',
+      '/settings',
+      '/profile'
+    ]);
+    for (const link of [...list.querySelectorAll('a')]) {
+      if (hiddenHrefs.has(link.getAttribute('href'))) {
+        link.closest('li')?.remove();
+      }
+    }
+  }
 }
 
 let socialSocket = null;

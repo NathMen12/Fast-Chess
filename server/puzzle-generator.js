@@ -128,7 +128,7 @@ export function analyzePuzzleCandidate(fen, options = {}) {
   }
   if (mate2Keys.length === 1) {
     const found = mate2Keys[0];
-    const sacrifice = Number(found.key.slice(2, 4) === found.line[2].slice(2, 4));
+    const sacrifice = found.key.slice(2, 4) === found.line[1].slice(2, 4);
     return {
       kind: 'mate_in_2',
       level: sacrifice ? 'expert' : 'hard',
@@ -226,11 +226,12 @@ export function analyzePuzzleCandidate(fen, options = {}) {
   if (bestByKey.length === 0) return null;
   bestByKey.sort((a, b) => b.materialAfterReply - a.materialAfterReply || b.score - a.score);
   const [best, second] = bestByKey;
-  const materialGain = best.materialAfterReply;
+  const materialGain = best.materialAfterReply - baseMaterial;
   const separation = second ? best.materialAfterReply - second.materialAfterReply : Infinity;
 
   if (materialGain >= 250 && separation >= 120) {
-    let level = 'medium';
+    let level = 'easy';
+    if (materialGain >= 500) level = 'medium';
     if (materialGain >= 800) level = 'hard';
     if (materialGain >= 850 && separation >= 250) level = 'expert';
     return {

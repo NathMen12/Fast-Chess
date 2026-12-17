@@ -2,11 +2,12 @@ import { Worker } from 'node:worker_threads';
 
 const WORKER_URL = new URL('./worker.js', import.meta.url);
 
-export function createBotPool({ size = 2, logger, taskTimeoutMs = 5000 } = {}) {
+export function createBotPool({ size = 2, logger, taskTimeoutMs = 5000, maxQueue = 100 } = {}) {
   const poolSize = Math.max(1, Math.min(4, size));
   const workers = [];
   const queue = [];
   const tasks = new Map();
+  const queueLimit = Math.max(1, maxQueue);
 
   let nextId = 1;
   let started = false;
@@ -30,6 +31,10 @@ export function createBotPool({ size = 2, logger, taskTimeoutMs = 5000 } = {}) {
 
     worker.on('exit', (code) => {
       if (state.dead) return;
+      if (closed) {
+        state.dead = true;
+        return;
+      }
       handleWorkerFailure(
         state,
         new Error(`Le worker de bots s'est arrêté avec le code ${code}.`)
@@ -66,7 +71,9 @@ export function createBotPool({ size = 2, logger, taskTimeoutMs = 5000 } = {}) {
     if (state.dead) return;
     state.dead = true;
 
-    logger?.error('Worker de bots en échec', error);
+    if (!closed) {
+      logger?.error('Worker de bots en échec', error);
+    }
 
     const task = state.currentId !== null ? tasks.get(state.currentId) : null;
     if (task) {
@@ -106,14 +113,6 @@ export function createBotPool({ size = 2, logger, taskTimeoutMs = 5000 } = {}) {
       task.state = state;
       state.currentId = task.id;
 
-      task.timer = setTimeout(() => {
-        const pending = tasks.get(task.id);
-        if (!pending) return;
-        pending.state = null;
-        finishTask(pending, { message: 'Le moteur de bots a depasse le temps imparti.' });
-        handleWorkerFailure(state, new Error('Délai du moteur de bots depasse.'));
-      }, task.timeoutMs);
-
       state.worker.postMessage({
         id: task.id,
         task: task.task
@@ -128,9 +127,14 @@ export function createBotPool({ size = 2, logger, taskTimeoutMs = 5000 } = {}) {
 
     ensureStarted();
 
+    if (queue.length >= queueLimit) {
+      return Promise.reject(new Error('Le pool de bots est sature.'));
+    }
+
     return new Promise((resolve, reject) => {
       const id = nextId;
       nextId += 1;
+      const timeout = timeoutMs ?? taskTimeoutMs;
 
       const entry = {
         id,
@@ -138,9 +142,24 @@ export function createBotPool({ size = 2, logger, taskTimeoutMs = 5000 } = {}) {
         resolve,
         reject,
         state: null,
-        timer: null,
-        timeoutMs: timeoutMs ?? taskTimeoutMs
+        timer: setTimeout(() => {
+          if (entry.cancelled) return;
+          entry.cancelled = true;
+          if (!entry.state) {
+            const index = queue.indexOf(entry);
+            if (index !== -1) queue.splice(index, 1);
+            tasks.delete(id);
+            reject(new Error('Le moteur de bots a depasse le temps imparti.'));
+            return;
+          }
+          const state = entry.state;
+          entry.state = null;
+          finishTask(entry, { message: 'Le moteur de bots a depasse le temps imparti.' });
+          handleWorkerFailure(state, new Error('Délai du moteur de bots depasse.'));
+        }, timeout),
+        timeoutMs: timeout
       };
+      entry.timer.unref?.();
 
       tasks.set(id, entry);
       queue.push(entry);
@@ -152,14 +171,12 @@ export function createBotPool({ size = 2, logger, taskTimeoutMs = 5000 } = {}) {
     if (closed) return;
     closed = true;
 
-    for (const task of queue) {
-      task.cancelled = true;
-      task.reject(new Error('Le pool de bots est ferme.'));
-    }
+    const pendingTasks = [...tasks.values()];
     queue.length = 0;
 
-    for (const task of tasks.values()) {
+    for (const task of pendingTasks) {
       clearTimeout(task.timer);
+      task.cancelled = true;
       task.reject(new Error('Le pool de bots est ferme.'));
     }
     tasks.clear();

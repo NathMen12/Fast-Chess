@@ -69,7 +69,7 @@ function mapPlayer(row) {
 
   return {
     id: row.id,
-    rank: row.rank,
+    rank: row.rank ?? null,
     handle: row.handle,
     displayName: row.display_name,
     elo: row.elo,
@@ -107,6 +107,29 @@ export function createLeaderboardRepository(db) {
      FROM ranked r
      LEFT JOIN stats s ON s.user_id = r.id
      WHERE r.id = @id`
+  );
+  const findPlayerProfile = db.prepare(
+    `${RANKED_CTE}
+     SELECT
+       u.id,
+       (SELECT ranked.rank FROM ranked WHERE ranked.id = u.id) AS rank,
+       u.username AS handle,
+       u.display_name,
+       u.elo,
+       u.created_at,
+       COALESCE(s.wins, 0) AS wins,
+       COALESCE(s.draws, 0) AS draws,
+       COALESCE(s.losses, 0) AS losses
+     FROM users u
+     LEFT JOIN stats s ON s.user_id = u.id
+     WHERE u.id = @id AND u.is_group_only = 0`
+  );
+  const countSearchPlayers = db.prepare(
+    `${RANKED_CTE}
+     SELECT COUNT(*) AS total
+     FROM ranked r
+     WHERE instr(lower(r.display_name), @term) > 0
+        OR instr(lower(r.handle), @term) > 0`
   );
   const countUsers = db.prepare(
     'SELECT COUNT(*) AS total FROM users WHERE is_group_only = 0 AND COALESCE(leaderboard_hidden, 0) = 0'
@@ -173,8 +196,16 @@ export function createLeaderboardRepository(db) {
         .map(mapPlayer);
     },
 
+    countSearch(term) {
+      return countSearchPlayers.get({ term: term.toLowerCase() }).total;
+    },
+
     forUser(userId) {
       return mapPlayer(findPlayer.get({ id: userId }));
+    },
+
+    forProfile(userId) {
+      return mapPlayer(findPlayerProfile.get({ id: userId }));
     },
 
     count() {

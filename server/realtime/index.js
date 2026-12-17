@@ -336,6 +336,40 @@ export function createRealtime({
     io.to(`user:${userId}`).emit(event, payload);
   });
 
+  notifications.setSessionController({
+    disconnectUser(userId, event, payload) {
+      for (const socket of io.sockets.sockets.values()) {
+        if (socket.data?.account?.id !== userId) continue;
+        if (event) socket.emit(event, payload ?? {});
+        socket.disconnect(true);
+      }
+    },
+    evictUserFromGame(userId, gameId) {
+      for (const socket of io.sockets.sockets.values()) {
+        if (socket.data?.account?.id !== userId) continue;
+        if (socket.data.gameIds?.has(gameId)) {
+          socket.emit('game:error', {
+            message: 'Accès à la partie retiré.',
+            code: 'access_revoked'
+          });
+          socket.data.gameIds.delete(gameId);
+        }
+        socket.leave(`game:${gameId}`);
+      }
+    },
+    evictGame(gameId) {
+      for (const socket of io.sockets.sockets.values()) {
+        if (!socket.data.gameIds?.has(gameId)) continue;
+        socket.emit('game:error', {
+          message: 'Accès à la partie retiré.',
+          code: 'access_revoked'
+        });
+        socket.data.gameIds.delete(gameId);
+        socket.leave(`game:${gameId}`);
+      }
+    }
+  });
+
   if (matchmaking) {
     matchmaking.setNotifier((userId, event, payload) => {
       io.to(`user:${userId}`).emit(event, payload);

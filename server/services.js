@@ -34,7 +34,8 @@ export function createServices({ config, db, logger }) {
     users,
     games,
     botPool,
-    groups
+    groups,
+    notifications
   });
   const matchmaking = new Matchmaking({
     config,
@@ -59,7 +60,8 @@ export function createServices({ config, db, logger }) {
     notifications,
     users,
     config,
-    presence
+    presence,
+    groups
   });
   const groupService = new GroupService({
     config,
@@ -67,7 +69,8 @@ export function createServices({ config, db, logger }) {
     users,
     groups,
     presence,
-    gameService
+    gameService,
+    notifications
   });
   const puzzleService = new PuzzleService({
     puzzles,

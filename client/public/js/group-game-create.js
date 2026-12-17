@@ -20,6 +20,9 @@ const botSelect = document.getElementById('game-bot');
 const message = document.getElementById('group-game-message');
 const submit = document.getElementById('group-game-submit');
 
+let humanRated = rated.value;
+let humanTimeControl = timeControl.value;
+
 function syncBotFields() {
   const isBot = opponent.value === 'bot';
   botField.hidden = !isBot;
@@ -27,8 +30,13 @@ function syncBotFields() {
   rated.disabled = isBot;
   timeControl.disabled = isBot;
   if (isBot) {
+    if (rated.value !== 'false') humanRated = rated.value;
+    if (timeControl.value !== 'none') humanTimeControl = timeControl.value;
     rated.value = 'false';
     timeControl.value = 'none';
+  } else {
+    rated.value = humanRated;
+    timeControl.value = humanTimeControl;
   }
   rated.title = isBot ? 'Les parties contre bot ne sont pas classées.' : '';
   timeControl.title = isBot ? 'Les bots jouent sans pendule.' : '';

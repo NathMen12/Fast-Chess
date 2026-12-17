@@ -43,7 +43,8 @@ function validateGroupName(value) {
   const name = String(value ?? '')
     .trim()
     .replace(/\s+/g, ' ');
-  if (name.length < 2 || name.length > 30) {
+  const length = [...name].length;
+  if (length < 2 || length > 30) {
     throw new AppError('Le nom du groupe doit contenir entre 2 et 30 caractères.', {
       status: 400,
       code: 'invalid_group_name'
@@ -53,7 +54,9 @@ function validateGroupName(value) {
 }
 
 function validateDescription(value) {
-  const description = String(value ?? '').trim();
+  const description = String(value ?? '')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim();
   if (description.length > 200) {
     throw new AppError('La description ne doit pas dépasser 200 caractères.', {
       status: 400,
@@ -145,7 +148,8 @@ export class GroupService {
     users,
     groups,
     presence,
-    gameService
+    gameService,
+    notifications
   }) {
     this.config = config;
     this.logger = logger;
@@ -153,6 +157,7 @@ export class GroupService {
     this.groups = groups;
     this.presence = presence;
     this.gameService = gameService;
+    this.notifications = notifications ?? null;
   }
 
   memberView(member) {
@@ -185,6 +190,7 @@ export class GroupService {
       description: group.description ?? '',
       initialElo: group.initialElo,
       kFactor: group.kFactor,
+      allowPublicPuzzles: Boolean(group.allowPublicPuzzles),
       joinCode: canManage ? group.joinCode : null,
       createdAt: group.createdAt,
       updatedAt: group.updatedAt,
@@ -294,14 +300,17 @@ export class GroupService {
   }
 
   async listForUser(userId) {
-    return this.groups.listForUser(userId).map((row) => {
-      const group = this.groups.findById(row.id);
-      return this.groupView(group, {
-        role: row.myRole,
-        memberId: row.memberId,
-        groupElo: row.myGroupElo
-      }, row.memberCount);
-    });
+    return this.groups.listForUser(userId).map((row) =>
+      this.groupView(
+        row,
+        {
+          role: row.myRole,
+          memberId: row.memberId,
+          groupElo: row.myGroupElo
+        },
+        row.memberCount
+      )
+    );
   }
 
   async getForUser(groupId, userId) {
@@ -335,24 +344,42 @@ export class GroupService {
   async update(groupId, user, bodyInput) {
     this.assertManager(groupId, user.id);
     const body = readObjectBody(bodyInput);
-    const name = validateGroupName(body.name);
-    const description = validateDescription(body.description);
     const current = this.groups.findById(groupId);
-    let icon;
-    if (body.icon === 'custom') {
-      if (!current?.hasCustomIcon) {
-        throw new AppError("Aucune icône personnalisée n'est définie.", {
-          status: 400,
-          code: 'invalid_group_icon'
-        });
+    if (!current) throw new NotFoundError('Groupe introuvable.');
+    const name =
+      body.name === undefined ? current.name : validateGroupName(body.name);
+    const description =
+      body.description === undefined
+        ? current.description
+        : validateDescription(body.description);
+    let icon = current.icon;
+    if (body.icon !== undefined) {
+      if (body.icon === 'custom') {
+        if (!current?.hasCustomIcon) {
+          throw new AppError("Aucune icône personnalisée n'est définie.", {
+            status: 400,
+            code: 'invalid_group_icon'
+          });
+        }
+        icon = 'custom';
+      } else {
+        icon = validateIcon(body.icon);
       }
-      icon = 'custom';
-    } else {
-      icon = validateIcon(body.icon);
     }
-    const kFactor = validateKFactor(body.kFactor);
+    const kFactor =
+      body.kFactor === undefined ? current.kFactor : validateKFactor(body.kFactor);
+    const allowPublicPuzzles =
+      typeof body.allowPublicPuzzles === 'boolean'
+        ? body.allowPublicPuzzles
+        : Boolean(current.allowPublicPuzzles);
 
-    const group = this.groups.update(groupId, { name, description, icon, kFactor });
+    const group = this.groups.update(groupId, {
+      name,
+      description,
+      icon,
+      kFactor,
+      allowPublicPuzzles
+    });
     this.logger.info(`Groupe modifie: ${group.name} (${groupId})`);
     return this.getForUser(groupId, user.id);
   }
@@ -509,6 +536,7 @@ export class GroupService {
     this.gameService.handleGroupMemberRemoval?.(target.userId, groupId);
     if (target.isGroupOnly) {
       this.users.delete(target.userId);
+      this.notifications?.disconnectUser?.(target.userId, 'session:expired', {});
     } else {
       this.groups.removeMember(target.memberId);
     }
@@ -542,6 +570,7 @@ export class GroupService {
     for (const member of members) {
       if (member.isGroupOnly) {
         this.users.delete(member.userId);
+        this.notifications?.disconnectUser?.(member.userId, 'session:expired', {});
       }
     }
 

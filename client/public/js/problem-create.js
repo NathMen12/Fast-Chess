@@ -185,6 +185,14 @@ function updateAfterPositionChange() {
   renderEditor();
 }
 
+function toolToFenPiece(tool) {
+  if (!tool || tool === 'move' || tool === 'erase') return null;
+  const color = tool[0] === 'w' ? 'w' : 'b';
+  const type = tool.slice(1).toLowerCase();
+  if (!['k', 'q', 'r', 'b', 'n', 'p'].includes(type)) return null;
+  return color === 'w' ? type.toUpperCase() : type;
+}
+
 function handleSquareClick(square) {
   if (selectedTool === 'erase') {
     if (editorPieces.has(square)) {
@@ -218,7 +226,9 @@ function handleSquareClick(square) {
     return;
   }
 
-  editorPieces.set(square, selectedTool);
+  const piece = toolToFenPiece(selectedTool);
+  if (!piece) return;
+  editorPieces.set(square, piece);
   moveSource = null;
   updateAfterPositionChange();
 }

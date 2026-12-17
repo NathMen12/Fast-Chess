@@ -1,7 +1,7 @@
 # Worklog - Fast Chess
 
-Dernière mise à jour : 2026-12-16
-Version courante : 1.2.5
+Dernière mise à jour : 2026-12-17
+Version courante : 1.2.6
 
 Ce fichier sert de point de reprise en cas de compaction de contexte. Le mettre à jour après chaque tâche importante.
 
@@ -25,7 +25,7 @@ npm run audit      # audit emoji / console / assets / CSS
 
 - `server/app.js` : Express, routes API et pages.
 - `server/game/game-service.js` : sessions, coups, pendules, ELO groupe/global, bots.
-- `server/db/migrations` : migrations SQL, `user_version = 9`.
+- `server/db/migrations` : migrations SQL, `user_version = 10`.
 - `server/routes/groups.js` : API groupes, membres, parties, accès, icônes.
 - `server/group-service.js` : règles métier des groupes.
 - `server/puzzle-service.js` : problèmes intégrés et créés, essais et suivi.
@@ -40,6 +40,16 @@ npm run audit      # audit emoji / console / assets / CSS
 - `client/public/js/board.js` : plateau, orientations `w`, `b`, `left`, coordonnées externes, deux curseurs.
 
 ## Fonctionnalités récentes
+
+### Corrections 1.2.6
+- Accès aux problèmes de groupe filtré par appartenance ; comptes `is_group_only` limités à leurs problèmes de groupe et aux problèmes publics seulement si `allowPublicPuzzles` est activé.
+- Statistiques de groupe limitées aux parties humaines ; suppression du propriétaire de groupe nettoyée.
+- Nettoyage mémoire des sessions, salles terminées, curseurs ; curseurs enregistrés uniquement en partie de groupe.
+- Annulation fiable des coups de bot, pool borné, attentes de groupe expirées, codes de salle uniques, ELO borné à 0.
+- Déconnexion des sockets suspendus/supprimés/retirés de groupe, `TRUST_PROXY`, limite de débit purgée, recherche échappée.
+- Problèmes : solutions multi-coups, gains matériels, générateur des cinq niveaux, import Lichess protégé, éditeur et reprise d’essai corrigés.
+- Classement : statistiques réelles des profils masqués, total de recherche, signature de rafraîchissement.
+- Interface groupe : paramètre `allowPublicPuzzles`, dialogue de code, historique annulé, actions protégées par jeton de section.
 
 ### Comptes et administration
 - Identité handle + nom affiché.

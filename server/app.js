@@ -326,11 +326,17 @@ export function createApp({
   });
 
   app.get('/problems', (req, res) => {
+    if (req.user?.isGroupOnly && !groups.hasPublicPuzzleAccess?.(req.user.id)) {
+      const memberships = groups.listForUser(req.user.id);
+      const first = memberships[0];
+      res.redirect(302, first ? `/groups/${first.id}/puzzles` : '/groups');
+      return;
+    }
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('problems.html'));
   });
 
-  app.get('/problems/create', requirePageUser, (req, res) => {
+  app.get('/problems/create', requirePageGlobalUser, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(page('problem-create.html'));
   });

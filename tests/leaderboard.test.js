@@ -195,3 +195,31 @@ test('un joueur masque disparait du classement mondial mais garde son profil pub
   assert.equal(profile.data.player.leaderboardHidden, true);
   assert.equal(profile.data.player.rank, null);
 });
+
+test('un profil masque conserve ses statistiques et la recherche expose le total', async (t) => {
+  const server = await setup(t);
+  const alice = await register(server, 'Alice');
+  const bob = await register(server, 'Bob');
+  const aline = await register(server, 'Aline');
+
+  insertGame(server, alice.user, bob.user, '1-0');
+  await request(server.baseUrl, '/api/account/leaderboard-visibility', {
+    method: 'PATCH',
+    jar: alice.jar,
+    body: { hidden: true }
+  });
+
+  const profile = await request(server.baseUrl, '/api/players/alice');
+  assert.equal(profile.status, 200);
+  assert.equal(profile.data.player.rank, null);
+  assert.equal(profile.data.player.wins, 1);
+  assert.equal(profile.data.player.losses, 0);
+  assert.equal(profile.data.player.games, 1);
+  assert.equal(profile.data.recentGames.length, 1);
+
+  const search = await request(server.baseUrl, '/api/leaderboard?q=ali');
+  assert.equal(search.status, 200);
+  assert.equal(search.data.players.length, 1);
+  assert.equal(search.data.players[0].handle, aline.user.handle);
+  assert.equal(search.data.total, 1);
+});
