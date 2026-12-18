@@ -1,7 +1,7 @@
 # Worklog - Fast Chess
 
 Dernière mise à jour : 2026-12-17
-Version courante : 1.2.7
+Version courante : 1.2.8
 
 Ce fichier sert de point de reprise en cas de compaction de contexte. Le mettre à jour après chaque tâche importante.
 
@@ -40,6 +40,12 @@ npm run audit      # audit emoji / console / assets / CSS
 - `client/public/js/board.js` : plateau, orientations `w`, `b`, `left`, coordonnées externes, deux curseurs.
 
 ## Fonctionnalités récentes
+
+### Import Lichess robuste 1.2.8
+- Cache Zstd validé avant lecture ; téléchargement `.part` avec timeout, contrôle type/longueur/en-tête Zstd et renommage atomique.
+- Erreurs de flux Zstd/readline interceptées sans crash ; échec propre du script.
+- Retry automatique du catalogue Lichess en arrière-plan (backoff jusqu’à 1 h) ; état exposé dans `/health`.
+- `PUZZLE_GENERATION_ENABLED=false` par défaut : la génération locale ne démarre plus, le catalogue Lichess est la source.
 
 ### Transitions et catalogue 1.2.7
 - Transitions d’entrée/sortie entre pages et apparition progressive des boutons (`page-transitions.js`, `layout.css`).

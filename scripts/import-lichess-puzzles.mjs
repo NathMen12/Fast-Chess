@@ -1,7 +1,9 @@
-import { createReadStream } from 'node:fs';
-import { mkdir, stat } from 'node:fs/promises';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, open, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { createZstdDecompress } from 'node:zlib';
 import { Chess } from 'chess.js';
 import dotenv from 'dotenv';
@@ -219,15 +221,112 @@ function validateImportedPuzzle(fen, solution, expectedLevel, lichessMateIn = nu
   });
 }
 
-async function downloadToFile(url, destination) {
-  const response = await fetch(url);
-  if (!response.ok || !response.body) {
-    throw new Error(`Téléchargement Lichess échoué: ${response.status} ${response.statusText}`);
+const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
+const MIN_ZSTD_BYTES = 1024;
+const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
+
+async function isValidZstdFile(file) {
+  try {
+    const info = await stat(file);
+    if (!info.isFile() || info.size < MIN_ZSTD_BYTES) return false;
+    const handle = await open(file, 'r');
+    try {
+      const buffer = Buffer.alloc(4);
+      const { bytesRead } = await handle.read(buffer, 0, 4, 0);
+      return bytesRead === 4 && buffer.equals(ZSTD_MAGIC);
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return false;
   }
-  const { writeFile } = await import('node:fs/promises');
-  const { Readable } = await import('node:stream');
-  const { pipeline } = await import('node:stream/promises');
-  await pipeline(Readable.fromWeb(response.body), (await import('node:fs')).createWriteStream(destination));
+}
+
+async function downloadOnce(url, destination) {
+  const temp = `${destination}.part`;
+  await rm(temp, { force: true });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { signal: controller.signal, redirect: 'follow' });
+    if (!response.ok || !response.body) {
+      throw new Error(`Téléchargement Lichess échoué: ${response.status} ${response.statusText}`);
+    }
+    const contentType = String(response.headers.get('content-type') ?? '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    if (contentType.startsWith('text/') || contentType.includes('json') || contentType.includes('html')) {
+      throw new Error(`Réponse inattendue du serveur Lichess (${contentType || 'type inconnu'}).`);
+    }
+    const expectedBytes = Number(response.headers.get('content-length') ?? 0);
+    const source = Readable.fromWeb(response.body);
+    const writer = createWriteStream(temp);
+    await pipeline(source, writer);
+    const receivedBytes = writer.bytesWritten;
+    if (expectedBytes > 0 && receivedBytes !== expectedBytes) {
+      throw new Error(`Téléchargement incomplet (${receivedBytes}/${expectedBytes} octets).`);
+    }
+    if (!(await isValidZstdFile(temp))) {
+      throw new Error('Fichier Lichess invalide (en-tête Zstd absent ou fichier trop petit).');
+    }
+    await rm(destination, { force: true });
+    await rename(temp, destination);
+  } finally {
+    clearTimeout(timer);
+    await rm(temp, { force: true }).catch(() => {});
+  }
+}
+
+async function downloadToFile(url, destination, attempts = 3) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      await downloadOnce(url, destination);
+      logger.info(`Catalogue Lichess téléchargé: ${destination}`);
+      return;
+    } catch (error) {
+      lastError = error;
+      logger.alert(
+        `Téléchargement Lichess en échec (essai ${attempt}/${attempts}): ${error?.message ?? error}`
+      );
+      if (attempt < attempts) {
+        await new Promise((resolve) => setTimeout(resolve, attempt * 3000));
+      }
+    }
+  }
+  throw lastError ?? new Error('Téléchargement Lichess impossible.');
+}
+
+async function* catalogLines(file) {
+  const raw = createReadStream(file);
+  const zstd = createZstdDecompress();
+  let streamError = null;
+  const fail = (error) => {
+    streamError = streamError ?? error;
+  };
+  raw.on('error', (error) => {
+    fail(error);
+    zstd.destroy(error);
+  });
+  zstd.on('error', (error) => {
+    fail(error);
+    raw.destroy();
+  });
+  const rl = createInterface({ input: raw.pipe(zstd), crlfDelay: Infinity });
+  rl.on('error', fail);
+  try {
+    for await (const line of rl) {
+      if (streamError) throw streamError;
+      yield line;
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+    if (streamError) throw streamError;
+  } finally {
+    rl.close();
+    raw.destroy();
+    zstd.destroy();
+  }
 }
 
 async function main() {
@@ -242,21 +341,26 @@ async function main() {
     await mkdir(cacheDir, { recursive: true });
     file = path.join(cacheDir, 'lichess_db_puzzle.csv.zst');
     const exists = await stat(file).catch(() => null);
-    if (!exists || args.overwrite) {
+    const valid = exists ? await isValidZstdFile(file) : false;
+    if (exists && !valid) {
+      logger.alert('Cache Lichess invalide détecté, suppression et nouveau téléchargement.');
+      await rm(file, { force: true });
+    }
+    if (!valid || args.overwrite) {
       logger.info(`Téléchargement des puzzles Lichess vers ${file}…`);
       await downloadToFile(args.url, file);
     }
+  } else if (!(await isValidZstdFile(file))) {
+    throw new Error(`Fichier Lichess invalide ou introuvable: ${file}`);
   }
 
   if (args.backfill) {
     let scanned = 0;
     let matched = 0;
     let updated = 0;
-    const stream = createReadStream(file).pipe(createZstdDecompress());
-    const rl = createInterface({ input: stream, crlfDelay: Infinity });
     let headerSeen = false;
 
-    for await (const line of rl) {
+    for await (const line of catalogLines(file)) {
       if (!headerSeen) {
         headerSeen = line.toLowerCase().startsWith('puzzleid');
         continue;
@@ -316,11 +420,9 @@ async function main() {
   let scanned = 0;
   let rejected = 0;
 
-  const stream = createReadStream(file).pipe(createZstdDecompress());
-  const rl = createInterface({ input: stream, crlfDelay: Infinity });
   let headerSeen = false;
 
-  for await (const line of rl) {
+  for await (const line of catalogLines(file)) {
     if (!headerSeen) {
       headerSeen = line.toLowerCase().startsWith('puzzleid');
       continue;
@@ -400,4 +502,9 @@ async function main() {
   db.close();
 }
 
-await main();
+try {
+  await main();
+} catch (error) {
+  logger.alert(`Import du catalogue Lichess en echec: ${error?.message ?? error}`);
+  process.exitCode = 1;
+}

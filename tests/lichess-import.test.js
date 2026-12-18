@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import {
   revalidateImportedPuzzles,
   validateImportedMatPuzzle,
@@ -79,4 +83,44 @@ test('la revalidation supprime les imports non mat et corrige les metadonnees', 
   assert.equal(updated[0].kind, 'mate_in_1');
   assert.equal(updated[0].mateIn, 1);
   assert.equal(updated[0].theme, 'Mat en 1 coup');
+});
+
+test('le script signale proprement un fichier Lichess invalide sans crash non gere', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'fast-chess-import-'));
+  const invalidFile = path.join(dir, 'invalid.csv.zst');
+  const dbPath = path.join(dir, 'test.db');
+  await writeFile(invalidFile, 'not a zstd file');
+
+  try {
+    const result = await new Promise((resolve) => {
+      const child = spawn(
+        process.execPath,
+        ['scripts/import-lichess-puzzles.mjs', '--file', invalidFile],
+        {
+          cwd: process.cwd(),
+          env: {
+            ...process.env,
+            NODE_ENV: 'test',
+            JWT_SECRET: 'a'.repeat(48),
+            DB_PATH: dbPath
+          },
+          windowsHide: true
+        }
+      );
+      let output = '';
+      child.stdout.on('data', (chunk) => {
+        output += chunk;
+      });
+      child.stderr.on('data', (chunk) => {
+        output += chunk;
+      });
+      child.on('exit', (code) => resolve({ code, output }));
+    });
+
+    assert.equal(result.code, 1);
+    assert.match(result.output, /invalide/i);
+    assert.doesNotMatch(result.output, /Unhandled 'error' event/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

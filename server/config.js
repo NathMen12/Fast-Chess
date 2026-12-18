@@ -82,7 +82,7 @@ export function loadConfig(env = process.env) {
   const botMoveDelayMs = readInteger(env, 'BOT_MOVE_DELAY_MS', 450, { min: 0, max: 5000 }, issues);
   const botMaxThinkMs = readInteger(env, 'BOT_MAX_THINK_MS', 900, { min: 100, max: 10000 }, issues);
   const displayNameCooldownDays = readInteger(env, 'DISPLAY_NAME_COOLDOWN_DAYS', 30, { min: 1, max: 365 }, issues);
-  const puzzleGenerationEnabled = readBoolean(env, 'PUZZLE_GENERATION_ENABLED', nodeEnv !== 'test');
+  const puzzleGenerationEnabled = readBoolean(env, 'PUZZLE_GENERATION_ENABLED', false);
   const puzzleReservePerLevel = readInteger(env, 'PUZZLE_RESERVE_PER_LEVEL', 1000, { min: 0, max: 1000 }, issues);
   const puzzleGenerationIntervalMs = readInteger(env, 'PUZZLE_GENERATION_INTERVAL_MS', 45000, { min: 5000, max: 3600000 }, issues);
   const puzzleGenerationBatchSize = readInteger(env, 'PUZZLE_GENERATION_BATCH_SIZE', 10, { min: 1, max: 100 }, issues);

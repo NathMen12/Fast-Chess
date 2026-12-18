@@ -345,7 +345,10 @@ problèmes dont la ligne se termine par un échec et mat sont conservés ; les i
 non conformes sont supprimés lors de la revalidation. Les options `--per-level`, `--levels`,
 `--file`, `--overwrite` et `--backfill` permettent de piloter l’import. `--backfill` met à
 jour les métadonnées de mat (`mate_in`, `kind`) des problèmes déjà importés. Le serveur lance
-ce contrôle automatiquement en arrière-plan au démarrage.
+ce contrôle automatiquement en arrière-plan au démarrage, valide le cache Zstd, retélécharge
+un fichier invalide et réessaie automatiquement en cas d’échec réseau. La génération locale
+des problèmes est désactivée par défaut (`PUZZLE_GENERATION_ENABLED=false`) : le catalogue
+Lichess est la source des problèmes.
 
 ## Organisation du projet
 

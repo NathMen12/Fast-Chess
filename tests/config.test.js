@@ -66,6 +66,7 @@ test('configure l import automatique du catalogue Lichess', () => {
   const testConfig = loadConfig(baseEnv());
   assert.equal(testConfig.puzzleCatalog.autoImport, false);
   assert.equal(testConfig.puzzleCatalog.perLevel, 1000);
+  assert.equal(testConfig.puzzles.generationEnabled, false);
 
   const devConfig = loadConfig(
     baseEnv({

@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.2.8",
+    "date": "2026-12-17",
+    "title": "Téléchargement Lichess robuste et génération locale désactivée",
+    "added": [
+      "Validation du cache Zstd et du fichier téléchargé avant import (taille minimale, en-tête Zstd, type de contenu, longueur).",
+      "Téléchargement temporaire avec timeout, trois tentatives et renommage atomique.",
+      "Nouvelle tentative automatique en arrière-plan du catalogue Lichess en cas d’échec (5, 10, 20, 40 puis 60 minutes).",
+      "Tests de non-régression sur un fichier Lichess invalide et sur la désactivation de la génération locale."
+    ],
+    "improved": [
+      "Les erreurs de décompression Zstd sont interceptées proprement, sans crash non géré.",
+      "Le cache corrompu est supprimé puis retéléchargé automatiquement.",
+      "La génération locale des problèmes est désactivée par défaut : les problèmes viennent du catalogue Lichess.",
+      "L’état de l’import (tentative, prochaine reprise) est exposé dans /health."
+    ],
+    "fixed": [
+      "Crash Unknown frame descriptor lors de l’import d’un fichier Lichess incomplet ou invalide.",
+      "Génération locale résiduelle qui ajoutait des problèmes malgré l’import Lichess."
+    ]
+  },
+  {
     "version": "1.2.7",
     "date": "2026-12-17",
     "title": "Transitions, catalogue Lichess fiable et interface personnalisée",
