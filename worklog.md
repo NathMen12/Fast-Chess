@@ -1,7 +1,7 @@
 # Worklog - Fast Chess
 
-Dernière mise à jour : 2026-12-17
-Version courante : 1.2.8
+Dernière mise à jour : 2026-12-19
+Version courante : 1.2.9
 
 Ce fichier sert de point de reprise en cas de compaction de contexte. Le mettre à jour après chaque tâche importante.
 
@@ -40,6 +40,10 @@ npm run audit      # audit emoji / console / assets / CSS
 - `client/public/js/board.js` : plateau, orientations `w`, `b`, `left`, coordonnées externes, deux curseurs.
 
 ## Fonctionnalités récentes
+
+### Frame Zstd skippable 1.2.9
+- Le fichier Lichess commence par une frame Zstd skippable (`50 2A 4D 18`) avant la frame standard (`28 B5 2F FD`).
+- `hasZstdFrame()` analyse les frames skippables pour valider le cache et le téléchargement.
 
 ### Import Lichess robuste 1.2.8
 - Cache Zstd validé avant lecture ; téléchargement `.part` avec timeout, contrôle type/longueur/en-tête Zstd et renommage atomique.

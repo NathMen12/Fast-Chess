@@ -9,9 +9,9 @@ test('expose la version et le changelog', async (t) => {
   const response = await fetch(`${server.baseUrl}/api/meta`);
   assert.equal(response.status, 200);
   const data = await response.json();
-  assert.equal(data.version, '1.2.8');
+  assert.equal(data.version, '1.2.9');
   assert.ok(Array.isArray(data.changelog));
-  assert.ok(data.changelog.some((entry) => entry.version === '1.2.8'));
+  assert.ok(data.changelog.some((entry) => entry.version === '1.2.9'));
 
   const page = await fetch(`${server.baseUrl}/changelog`);
   assert.equal(page.status, 200);

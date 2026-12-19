@@ -5,10 +5,22 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  hasZstdFrame,
   revalidateImportedPuzzles,
   validateImportedMatPuzzle,
   validateMatLine
 } from '../server/lichess-import.js';
+
+test('accepte un en-tete Zstd precede d une frame skippable Lichess', () => {
+  const lichessHeader = Buffer.from('502a4d1804000000e9aa860028b52ffd', 'hex');
+  assert.equal(hasZstdFrame(lichessHeader), true);
+  assert.equal(hasZstdFrame(Buffer.from('28b52ffd', 'hex')), true);
+  assert.equal(hasZstdFrame(Buffer.from('not a zstd file')), false);
+  assert.equal(hasZstdFrame(Buffer.alloc(0)), false);
+
+  const truncatedSkippable = Buffer.from('502a4d1804000000', 'hex');
+  assert.equal(hasZstdFrame(truncatedSkippable), false);
+});
 
 test('valide uniquement les lignes qui mettent le roi adverse en mat', () => {
   assert.equal(

@@ -1,6 +1,28 @@
 import { Chess } from 'chess.js';
 
 const UCI_PATTERN = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+const ZSTD_FRAME_MAGIC = 0xfd2fb528;
+const ZSTD_SKIPPABLE_MIN = 0x184d2a50;
+const ZSTD_SKIPPABLE_MAX = 0x184d2a5f;
+
+export function hasZstdFrame(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 4) return false;
+  let offset = 0;
+  while (offset + 4 <= buffer.length) {
+    const magic = buffer.readUInt32LE(offset);
+    if (magic === ZSTD_FRAME_MAGIC) return true;
+    if (magic >= ZSTD_SKIPPABLE_MIN && magic <= ZSTD_SKIPPABLE_MAX) {
+      if (offset + 8 > buffer.length) return false;
+      const skipSize = buffer.readUInt32LE(offset + 4);
+      const next = offset + 8 + skipSize;
+      if (next > buffer.length) return false;
+      offset = next;
+      continue;
+    }
+    return false;
+  }
+  return false;
+}
 
 export function parseStoredSolution(solutionJson) {
   if (Array.isArray(solutionJson)) return solutionJson;

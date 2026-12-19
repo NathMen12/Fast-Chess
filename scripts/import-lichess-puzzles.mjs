@@ -12,6 +12,7 @@ import { openDatabase } from '../server/db/index.js';
 import { createPuzzlesRepository } from '../server/db/puzzles.js';
 import { logger } from '../server/utils/logger.js';
 import {
+  hasZstdFrame,
   revalidateImportedPuzzles,
   validateImportedMatPuzzle
 } from '../server/lichess-import.js';
@@ -221,8 +222,8 @@ function validateImportedPuzzle(fen, solution, expectedLevel, lichessMateIn = nu
   });
 }
 
-const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
 const MIN_ZSTD_BYTES = 1024;
+const ZSTD_HEADER_BYTES = 64 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 
 async function isValidZstdFile(file) {
@@ -231,9 +232,9 @@ async function isValidZstdFile(file) {
     if (!info.isFile() || info.size < MIN_ZSTD_BYTES) return false;
     const handle = await open(file, 'r');
     try {
-      const buffer = Buffer.alloc(4);
-      const { bytesRead } = await handle.read(buffer, 0, 4, 0);
-      return bytesRead === 4 && buffer.equals(ZSTD_MAGIC);
+      const buffer = Buffer.alloc(ZSTD_HEADER_BYTES);
+      const { bytesRead } = await handle.read(buffer, 0, ZSTD_HEADER_BYTES, 0);
+      return hasZstdFrame(buffer.subarray(0, bytesRead));
     } finally {
       await handle.close();
     }
