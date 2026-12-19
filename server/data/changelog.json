@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.2.10",
+    "date": "2026-12-19",
+    "title": "Lecture du catalogue Lichess après frame skippable et purge des générations locales",
+    "added": [
+      "Suppression des anciens problèmes générés localement au démarrage lorsque la génération locale est désactivée.",
+      "Test de purge distinguant générations locales et imports Lichess."
+    ],
+    "improved": [
+      "Le flux Zstd démarre directement sur la frame standard, sans transmettre la frame skippable au décompresseur.",
+      "L’import échoue explicitement si aucune ligne n’est lue au lieu d’annoncer un faux succès."
+    ],
+    "fixed": [
+      "Import Lichess à 0 ligne sur Node 24 avec les fichiers commençant par une frame skippable."
+    ]
+  },
+  {
     "version": "1.2.9",
     "date": "2026-12-19",
     "title": "Validation du catalogue Lichess avec frame Zstd skippable",

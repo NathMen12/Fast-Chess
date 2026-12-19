@@ -5,6 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  findZstdFrameOffset,
   hasZstdFrame,
   revalidateImportedPuzzles,
   validateImportedMatPuzzle,
@@ -14,12 +15,16 @@ import {
 test('accepte un en-tete Zstd precede d une frame skippable Lichess', () => {
   const lichessHeader = Buffer.from('502a4d1804000000e9aa860028b52ffd', 'hex');
   assert.equal(hasZstdFrame(lichessHeader), true);
+  assert.equal(findZstdFrameOffset(lichessHeader), 12);
   assert.equal(hasZstdFrame(Buffer.from('28b52ffd', 'hex')), true);
+  assert.equal(findZstdFrameOffset(Buffer.from('28b52ffd', 'hex')), 0);
   assert.equal(hasZstdFrame(Buffer.from('not a zstd file')), false);
+  assert.equal(findZstdFrameOffset(Buffer.from('not a zstd file')), -1);
   assert.equal(hasZstdFrame(Buffer.alloc(0)), false);
 
   const truncatedSkippable = Buffer.from('502a4d1804000000', 'hex');
   assert.equal(hasZstdFrame(truncatedSkippable), false);
+  assert.equal(findZstdFrameOffset(truncatedSkippable), -1);
 });
 
 test('valide uniquement les lignes qui mettent le roi adverse en mat', () => {

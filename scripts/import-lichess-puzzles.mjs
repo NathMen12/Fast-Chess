@@ -12,7 +12,7 @@ import { openDatabase } from '../server/db/index.js';
 import { createPuzzlesRepository } from '../server/db/puzzles.js';
 import { logger } from '../server/utils/logger.js';
 import {
-  hasZstdFrame,
+  findZstdFrameOffset,
   revalidateImportedPuzzles,
   validateImportedMatPuzzle
 } from '../server/lichess-import.js';
@@ -226,18 +226,22 @@ const MIN_ZSTD_BYTES = 1024;
 const ZSTD_HEADER_BYTES = 64 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 
+async function resolveZstdDataOffset(file) {
+  const handle = await open(file, 'r');
+  try {
+    const buffer = Buffer.alloc(ZSTD_HEADER_BYTES);
+    const { bytesRead } = await handle.read(buffer, 0, ZSTD_HEADER_BYTES, 0);
+    return findZstdFrameOffset(buffer.subarray(0, bytesRead));
+  } finally {
+    await handle.close();
+  }
+}
+
 async function isValidZstdFile(file) {
   try {
     const info = await stat(file);
     if (!info.isFile() || info.size < MIN_ZSTD_BYTES) return false;
-    const handle = await open(file, 'r');
-    try {
-      const buffer = Buffer.alloc(ZSTD_HEADER_BYTES);
-      const { bytesRead } = await handle.read(buffer, 0, ZSTD_HEADER_BYTES, 0);
-      return hasZstdFrame(buffer.subarray(0, bytesRead));
-    } finally {
-      await handle.close();
-    }
+    return (await resolveZstdDataOffset(file)) >= 0;
   } catch {
     return false;
   }
@@ -300,7 +304,11 @@ async function downloadToFile(url, destination, attempts = 3) {
 }
 
 async function* catalogLines(file) {
-  const raw = createReadStream(file);
+  const start = await resolveZstdDataOffset(file);
+  if (start < 0) {
+    throw new Error('Fichier Lichess invalide: frame Zstd introuvable.');
+  }
+  const raw = createReadStream(file, { start });
   const zstd = createZstdDecompress();
   let streamError = null;
   const fail = (error) => {
@@ -390,6 +398,10 @@ async function main() {
         });
       }
       updated += 1;
+    }
+
+    if (scanned === 0) {
+      throw new Error('Backfill Lichess: aucune ligne lue dans le catalogue.');
     }
 
     logger.info(
@@ -494,6 +506,10 @@ async function main() {
     if (LEVELS.every((level) => inserted[level] >= (needed.get(level) ?? 0))) {
       break;
     }
+  }
+
+  if (scanned === 0) {
+    throw new Error('Import Lichess: aucune ligne lue dans le catalogue.');
   }
 
   const finalCounts = puzzles.countBuiltinsByLevel();

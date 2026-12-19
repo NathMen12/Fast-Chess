@@ -1,6 +1,6 @@
 {
   "name": "fast-chess",
-  "version": "1.2.9",
+  "version": "1.2.10",
   "private": true,
   "description": "Fast Chess - plateforme d'echecs en ligne en temps reel",
   "type": "module",

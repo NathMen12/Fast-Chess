@@ -569,6 +569,33 @@ test('moderation des problemes de groupe', async (t) => {
   assert.equal(missing.status, 404);
 });
 
+test('la purge des problemes generes localement epargne les imports Lichess', async (t) => {
+  const server = await startTestServer();
+  t.after(() => server.close());
+  const now = new Date().toISOString();
+  const base = {
+    title: 'Test',
+    fen: '6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1',
+    solution: ['e1e8'],
+    level: 'very_easy',
+    theme: 'Mat',
+    source: 'builtin',
+    creatorUserId: null,
+    groupId: null,
+    visibility: 'public',
+    shareToken: null,
+    createdAt: now,
+    updatedAt: now
+  };
+  server.puzzles.insert({ ...base, id: 'generated-local-test', generated: true, externalId: null });
+  server.puzzles.insert({ ...base, id: 'lichess-test-keep', generated: true, externalId: 'lichess:test' });
+
+  const removed = server.puzzles.deleteLocalGenerated();
+  assert.equal(removed >= 1, true);
+  assert.equal(server.puzzles.findById('generated-local-test'), null);
+  assert.ok(server.puzzles.findById('lichess-test-keep'));
+});
+
 test('expose l objectif de mat et le nombre de coups', async (t) => {
   const server = await startTestServer();
   t.after(() => server.close());

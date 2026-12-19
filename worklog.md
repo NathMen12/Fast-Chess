@@ -1,7 +1,7 @@
 # Worklog - Fast Chess
 
 Dernière mise à jour : 2026-12-19
-Version courante : 1.2.9
+Version courante : 1.2.10
 
 Ce fichier sert de point de reprise en cas de compaction de contexte. Le mettre à jour après chaque tâche importante.
 
@@ -40,6 +40,10 @@ npm run audit      # audit emoji / console / assets / CSS
 - `client/public/js/board.js` : plateau, orientations `w`, `b`, `left`, coordonnées externes, deux curseurs.
 
 ## Fonctionnalités récentes
+
+### Import après frame skippable 1.2.10
+- `findZstdFrameOffset()` et `resolveZstdDataOffset()` retirent les frames skippables avant décompression.
+- L’import échoue si aucune ligne n’est lue ; les problèmes générés localement sont purgés au démarrage.
 
 ### Frame Zstd skippable 1.2.9
 - Le fichier Lichess commence par une frame Zstd skippable (`50 2A 4D 18`) avant la frame standard (`28 B5 2F FD`).

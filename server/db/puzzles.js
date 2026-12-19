@@ -91,6 +91,9 @@ export function createPuzzlesRepository(db) {
      WHERE id = @id`
   );
   const deleteAttemptsByPuzzle = db.prepare('DELETE FROM puzzle_attempts WHERE puzzle_id = @puzzleId');
+  const deleteLocalGenerated = db.prepare(
+    'DELETE FROM puzzles WHERE generated = 1 AND external_id IS NULL'
+  );
   const deleteGeneratedOlderThan = db.prepare(
     `DELETE FROM puzzles
      WHERE id IN (
@@ -257,6 +260,10 @@ export function createPuzzlesRepository(db) {
     deleteOldestGenerated(level, limit) {
       if (!level || !Number.isInteger(limit) || limit <= 0) return 0;
       return deleteGeneratedOlderThan.run({ level, limit }).changes;
+    },
+
+    deleteLocalGenerated() {
+      return deleteLocalGenerated.run().changes;
     },
 
     aggregateAttemptsByPuzzle() {

@@ -79,6 +79,12 @@ export function createServices({ config, db, logger }) {
     logger
   });
   puzzleService.seedBuiltin();
+  if (!config.puzzles.generationEnabled && typeof puzzles.deleteLocalGenerated === 'function') {
+    const removed = puzzles.deleteLocalGenerated();
+    if (removed > 0) {
+      logger.info(`${removed} probleme(s) genere(s) localement supprime(s) du catalogue`);
+    }
+  }
 
   const puzzleGenerationPool = createPuzzleGenerationPool({ logger });
   const PUZZLE_LEVEL_ORDER = ['very_easy', 'easy', 'medium', 'hard', 'expert'];
